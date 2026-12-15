@@ -1,20 +1,22 @@
 """PR outcomes from GitHub, grouped by the harness version stamped on each PR's commits."""
 
 import html
+import itertools
+import math
 import re
 import statistics
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pydantic import BaseModel, TypeAdapter
 
-from hindsight.stamp import TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
+from hindsight.stamp import TRAILER_ARM, TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
+from hindsight.stats import MIN_GROUP, cuped_difference, interval, median_iqr, newcombe, rate
 
-MIN_PRS = 20
 ABANDONED_AFTER = timedelta(days=14)
 REVERT_WINDOW = timedelta(days=14)
-Z_95 = statistics.NormalDist().inv_cdf(0.975)
 REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
 CONVENTIONAL_RE = re.compile(r"^(\w+)(\([^)]*\))?!?:")
 CHORE_TYPES = {"chore", "docs", "refactor", "test", "ci", "build", "perf", "style"}
@@ -183,34 +185,17 @@ def current_repo() -> str:
     return RepoView.model_validate_json(result.stdout).nameWithOwner
 
 
-def wilson(k: int, n: int) -> tuple[float, float]:
-    """Wilson score 95% interval for k successes in n trials."""
-    p = k / n
-    centre = (p + Z_95**2 / (2 * n)) / (1 + Z_95**2 / n)
-    half = Z_95 * ((p * (1 - p) / n + Z_95**2 / (4 * n * n)) ** 0.5) / (1 + Z_95**2 / n)
-    return max(0.0, centre - half), min(1.0, centre + half)
-
-
-def median_iqr(values: list[float]) -> str:
-    if not values:
-        return "n/a"
-    if len(values) == 1:
-        return f"{values[0]:.1f}"
-    q1, q2, q3 = statistics.quantiles(values, n=4, method="inclusive")
-    return f"{q2:.1f} ({q1:.1f}–{q3:.1f})"
-
-
-def rate(k: int, n: int) -> str:
-    if n == 0:
-        return "n/a"
-    low, high = wilson(k, n)
-    return f"{k}/{n} ({low:.0%}–{high:.0%})"
-
-
 def pr_type(title: str) -> str:
     match = CONVENTIONAL_RE.match(title)
     kind = match.group(1).lower() if match else ""
     return "feature" if kind == "feat" else "fix" if kind == "fix" else "chore" if kind in CHORE_TYPES else "unknown"
+
+
+@dataclass(frozen=True)
+class Stamp:
+    harness_id: str
+    model: str
+    arm: str | None
 
 
 @dataclass(frozen=True)
@@ -226,18 +211,35 @@ class Exclusion:
     reason: str
 
 
-def stamps(pr: PullRequest) -> set[tuple[str, str]]:
+@dataclass(frozen=True)
+class Grouping:
+    versions: list[Group]
+    arms: dict[str, list[PullRequest]]
+    excluded: list[Exclusion]
+    unstamped: int
+
+
+@dataclass(frozen=True)
+class Table:
+    title: str
+    intro: str
+    columns: list[str]
+    rows: list[list[str]]
+
+
+def commit_stamps(pr: PullRequest) -> set[Stamp]:
     found = set()
     for node in pr.commits.nodes:
         trailers = parse_trailer_lines(node.commit.message.rsplit("\n\n", 1)[-1])
         if TRAILER_ID in trailers:
-            found.add((trailers[TRAILER_ID], trailers.get(TRAILER_MODEL, "unknown")))
+            found.add(Stamp(trailers[TRAILER_ID], trailers.get(TRAILER_MODEL, "unknown"), trailers.get(TRAILER_ARM)))
     return found
 
 
-def group_prs(prs: list[PullRequest]) -> tuple[list[Group], list[Exclusion], int]:
-    """Groups by (harness, model) in order of first PR; returns groups, exclusions, unstamped count."""
-    groups: dict[tuple[str, str], list[PullRequest]] = {}
+def group_prs(prs: list[PullRequest]) -> Grouping:
+    """Groups by (harness, model) in order of first PR, and separately by experiment arm."""
+    versions: dict[tuple[str, str], list[PullRequest]] = {}
+    arms: dict[str, list[PullRequest]] = {}
     excluded: list[Exclusion] = []
     unstamped = 0
     for pr in sorted(prs, key=lambda p: p.createdAt):
@@ -245,14 +247,19 @@ def group_prs(prs: list[PullRequest]) -> tuple[list[Group], list[Exclusion], int
         if pr.commits.totalCount > 100 or pr.reviews.totalCount > 100:
             excluded.append(Exclusion(pr.number, "over 100 commits or reviews"))
             continue
-        found = stamps(pr)
+        found = commit_stamps(pr)
         if not found:
             unstamped += 1
-        elif len(found) > 1 or next(iter(found))[0].startswith("mixed"):
+            continue
+        stamp = next(iter(found))
+        if len(found) > 1 or stamp.harness_id.startswith("mixed"):
             excluded.append(Exclusion(pr.number, "mixed harness"))
-        else:
-            groups.setdefault(next(iter(found)), []).append(pr)
-    return [Group(h, m, ps) for (h, m), ps in groups.items()], excluded, unstamped
+            continue
+        versions.setdefault((stamp.harness_id, stamp.model), []).append(pr)
+        if stamp.arm:
+            arms.setdefault(stamp.arm, []).append(pr)
+    groups = [Group(h, m, ps) for (h, m), ps in versions.items()]
+    return Grouping(groups, arms, excluded, unstamped)
 
 
 def reverted(pr: PullRequest, base: list[BaseCommit]) -> bool:
@@ -263,7 +270,30 @@ def reverted(pr: PullRequest, base: list[BaseCommit]) -> bool:
     return any(c.committedDate <= window and any(s in shas for s in REVERT_RE.findall(c.message)) for c in base)
 
 
-COLUMNS = [
+def size(pr: PullRequest) -> int:
+    return pr.additions + pr.deletions
+
+
+def rounds(pr: PullRequest) -> float:
+    return float(sum(r.state == "CHANGES_REQUESTED" for r in pr.reviews.nodes))
+
+
+def comments_per_100(pr: PullRequest) -> float:
+    return sum(r.comments.totalCount for r in pr.reviews.nodes) * 100 / max(1, size(pr))
+
+
+def failing_ci(pr: PullRequest) -> float:
+    rollups = (n.commit.statusCheckRollup for n in pr.commits.nodes)
+    return float(sum(1 for r in rollups if r and r.state in ("FAILURE", "ERROR")))
+
+
+def hours_to_merge(pr: PullRequest) -> float:
+    if pr.mergedAt is None:
+        raise ValueError(f"PR #{pr.number} is not merged")
+    return (pr.mergedAt - pr.createdAt).total_seconds() / 3600
+
+
+VERSION_COLUMNS = [
     "Harness",
     "Model",
     "PRs",
@@ -280,85 +310,153 @@ COLUMNS = [
     "feature/fix/chore/unknown",
     "Note",
 ]
+COMPARISON_COLUMNS = ["Comparison", "Metric", "Difference B − A (95% CI)", "n A / n B"]
 
 
 def group_row(group: Group, previous: Group | None, base: list[BaseCommit], now: datetime) -> list[str]:
     prs = group.prs
     merged = [p for p in prs if p.mergedAt]
-    closed = [p for p in prs if p.state == "CLOSED"]
     open_prs = [p for p in prs if p.state == "OPEN"]
     abandoned = [p for p in open_prs if now - p.updatedAt > ABANDONED_AFTER]
-    size = statistics.median(p.additions + p.deletions for p in prs)
+    median_size = statistics.median(size(p) for p in prs)
     types = [pr_type(p.title) for p in prs]
     notes = []
-    if len(prs) < MIN_PRS:
-        notes.append(f"not enough data (n<{MIN_PRS})")
-    if previous and size < statistics.median(p.additions + p.deletions for p in previous.prs) / 2:
+    if len(prs) < MIN_GROUP:
+        notes.append(f"not enough data (n<{MIN_GROUP})")
+    if previous and median_size < statistics.median(size(p) for p in previous.prs) / 2:
         notes.append("PRs under half the previous version's size")
     return [
         group.harness_id,
         group.model,
         str(len(prs)),
         rate(len(merged), len(prs)),
-        str(len(closed)),
+        str(sum(p.state == "CLOSED" for p in prs)),
         str(len(abandoned)),
         str(len(open_prs) - len(abandoned)),
-        median_iqr([sum(r.state == "CHANGES_REQUESTED" for r in p.reviews.nodes) for p in prs]),
-        median_iqr(
-            [sum(r.comments.totalCount for r in p.reviews.nodes) * 100 / max(1, p.additions + p.deletions) for p in prs]
-        ),
-        median_iqr([(p.mergedAt - p.createdAt).total_seconds() / 3600 for p in prs if p.mergedAt]),
-        median_iqr(
-            [
-                sum(
-                    1
-                    for n in p.commits.nodes
-                    if n.commit.statusCheckRollup and n.commit.statusCheckRollup.state in ("FAILURE", "ERROR")
-                )
-                for p in prs
-            ]
-        ),
+        median_iqr([rounds(p) for p in prs]),
+        median_iqr([comments_per_100(p) for p in prs]),
+        median_iqr([hours_to_merge(p) for p in merged]),
+        median_iqr([failing_ci(p) for p in prs]),
         rate(sum(reverted(p, base) for p in merged), len(merged)),
-        f"{size:.0f}",
+        f"{median_size:.0f}",
         "/".join(str(types.count(t)) for t in ("feature", "fix", "chore", "unknown")),
         "; ".join(notes),
     ]
 
 
-def build_rows(groups: list[Group], base: list[BaseCommit], now: datetime) -> list[list[str]]:
-    return [group_row(g, groups[i - 1] if i else None, base, now) for i, g in enumerate(groups)]
+def mean_difference(
+    label: str, name: str, metric: Callable[[PullRequest], float], a: list[PullRequest], b: list[PullRequest]
+) -> list[str]:
+    """CUPED-adjusted by log(1 + lines changed), the per-PR covariate least tied to the harness."""
+    counts = f"{len(a)} / {len(b)}"
+    if len(a) < 2 or len(b) < 2:
+        return [label, name, "n/a", counts]
+    d, low, high = cuped_difference(
+        [metric(p) for p in a],
+        [math.log1p(size(p)) for p in a],
+        [metric(p) for p in b],
+        [math.log1p(size(p)) for p in b],
+    )
+    return [label, name, interval(d, low, high, ""), counts]
 
 
-def render_markdown(repo: str, since: str, rows: list[list[str]], excluded: list[Exclusion], unstamped: int) -> str:
-    lines = [
-        f"# Hindsight report: {repo} since {since}",
-        "",
-        "Rows are in order of each version's first PR. Compare a row only with the one above it.",
-        "Medians show the interquartile range in brackets; rates show a Wilson 95% interval.",
-        "",
-        "| " + " | ".join(COLUMNS) + " |",
-        "|" + "---|" * len(COLUMNS),
-        *("| " + " | ".join(r) + " |" for r in rows),
-        "",
-        f"PRs without a harness stamp (not Claude-assisted or not stamped): {unstamped}",
-        f"Excluded: {len(excluded)}" + "".join(f"\n- #{e.number}: {e.reason}" for e in excluded),
-        "",
+def rate_difference(label: str, name: str, k_a: int, n_a: int, k_b: int, n_b: int) -> list[str]:
+    if n_a == 0 or n_b == 0:
+        return [label, name, "n/a", f"{n_a} / {n_b}"]
+    return [label, name, interval(*newcombe(k_a, n_a, k_b, n_b), "pp"), f"{n_a} / {n_b}"]
+
+
+def compare_prs(label: str, a: list[PullRequest], b: list[PullRequest], base: list[BaseCommit]) -> list[list[str]]:
+    if len(a) < MIN_GROUP or len(b) < MIN_GROUP:
+        return [[label, "all", f"not enough data (n<{MIN_GROUP} per group)", f"{len(a)} / {len(b)}"]]
+    merged_a, merged_b = [p for p in a if p.mergedAt], [p for p in b if p.mergedAt]
+    return [
+        rate_difference(label, "Merged", len(merged_a), len(a), len(merged_b), len(b)),
+        mean_difference(label, "Changes-requested rounds", rounds, a, b),
+        mean_difference(label, "Review comments /100 lines", comments_per_100, a, b),
+        mean_difference(label, "Hours to merge", hours_to_merge, merged_a, merged_b),
+        mean_difference(label, "Failing-CI commits", failing_ci, a, b),
+        rate_difference(
+            label,
+            "Reverted ≤14d",
+            sum(reverted(p, base) for p in merged_a),
+            len(merged_a),
+            sum(reverted(p, base) for p in merged_b),
+            len(merged_b),
+        ),
     ]
+
+
+def comparison_rows(grouping: Grouping, base: list[BaseCommit]) -> list[list[str]]:
+    """Each version against the one before it on the same model, then each arm against its control."""
+    rows: list[list[str]] = []
+    for a, b in itertools.pairwise(grouping.versions):
+        if a.model == b.model:
+            rows += compare_prs(f"{a.harness_id} → {b.harness_id}", a.prs, b.prs, base)
+    for arm, prs in sorted(grouping.arms.items()):
+        experiment, _, name = arm.partition("/")
+        control = grouping.arms.get(f"{experiment}/control")
+        if name != "control" and control is not None:
+            rows += compare_prs(f"{experiment}: control → {name}", control, prs, base)
+    return rows
+
+
+def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime) -> list[Table]:
+    versions = grouping.versions
+    rows = [group_row(g, versions[i - 1] if i else None, base, now) for i, g in enumerate(versions)]
+    footer = [f"Unstamped PRs (not Claude-assisted or not stamped): {grouping.unstamped}"]
+    footer += [f"Excluded #{e.number}: {e.reason}" for e in grouping.excluded]
+    return [
+        Table(
+            "PRs by harness version",
+            "Rows are in order of each version's first PR. Medians show the interquartile range; "
+            "rates show a Wilson 95% interval. " + " ".join(footer),
+            VERSION_COLUMNS,
+            rows,
+        ),
+        Table(
+            "PR comparisons",
+            "Adjacent versions on the same model, and each experiment arm against its control. Rates use "
+            "Newcombe's interval in percentage points; means are CUPED-adjusted by PR size with a Welch interval. "
+            "An interval that spans zero means the data does not separate the two.",
+            COMPARISON_COLUMNS,
+            comparison_rows(grouping, base),
+        ),
+    ]
+
+
+def render_markdown(title: str, tables: list[Table]) -> str:
+    lines = [f"# {title}", ""]
+    for table in tables:
+        lines += [f"## {table.title}", "", table.intro, ""]
+        if table.rows:
+            lines += ["| " + " | ".join(table.columns) + " |", "|" + "---|" * len(table.columns)]
+            lines += ["| " + " | ".join(r) + " |" for r in table.rows]
+        else:
+            lines.append("No rows.")
+        lines.append("")
     return "\n".join(lines)
 
 
-def render_html(repo: str, since: str, rows: list[list[str]], excluded: list[Exclusion], unstamped: int) -> str:
-    head = "".join(f"<th>{html.escape(c)}</th>" for c in COLUMNS)
-    body = "".join("<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in r) + "</tr>" for r in rows)
-    items = "".join(f"<li>#{e.number}: {html.escape(e.reason)}</li>" for e in excluded)
-    title = html.escape(f"Hindsight report: {repo} since {since}")
-    return (
-        f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>'
-        "<style>body{font:14px system-ui;margin:2rem}table{border-collapse:collapse}"
-        "th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}</style></head><body>"
-        f"<h1>{title}</h1><p>Rows are in order of each version's first PR. Compare a row only with the one above it. "
-        "Medians show the interquartile range in brackets; rates show a Wilson 95% interval.</p>"
-        f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
-        f"<p>PRs without a harness stamp: {unstamped}</p><p>Excluded: {len(excluded)}</p><ul>{items}</ul>"
-        "</body></html>\n"
-    )
+def render_html(title: str, tables: list[Table]) -> str:
+    parts = [
+        (
+            f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{html.escape(title)}</title>'
+            "<style>body{font:14px system-ui;margin:2rem}table{border-collapse:collapse;margin-bottom:2rem}"
+            "th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}</style></head><body>"
+            f"<h1>{html.escape(title)}</h1>"
+        )
+    ]
+    for table in tables:
+        head = "".join(f"<th>{html.escape(c)}</th>" for c in table.columns)
+        body = "".join("<tr>" + "".join(f"<td>{html.escape(v)}</td>" for v in r) + "</tr>" for r in table.rows)
+        parts.append(
+            f"<h2>{html.escape(table.title)}</h2><p>{html.escape(table.intro)}</p>"
+            + (
+                f"<table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>"
+                if table.rows
+                else "<p>No rows.</p>"
+            )
+        )
+    parts.append("</body></html>\n")
+    return "".join(parts)

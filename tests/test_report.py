@@ -26,26 +26,48 @@ def recorded_history() -> list[report.BaseCommit]:
     return report.parse_history((FIXTURES / "gh_history.json").read_text())
 
 
-def test_wilson_matches_published_value() -> None:
-    low, high = report.wilson(8, 10)
-    assert (round(low, 4), round(high, 4)) == (0.4902, 0.9433)
+def armed_copies(prs: list[report.PullRequest], arm: str, offset: int) -> list[report.PullRequest]:
+    """Recorded PRs renumbered and stamped into one experiment arm, to reach the 20-per-group floor."""
+    copies = []
+    for i, pr in enumerate(prs * 2):
+        copy = pr.model_copy(deep=True, update={"number": offset + i})
+        copy.commits.nodes[0].commit.message += f"\n\nHarness-Id: h_{arm[:12]:0<12}\nHarness-Arm: rule/{arm}"
+        copies.append(copy)
+    return copies
 
 
 def test_report_groups_by_harness_and_flags_small_samples() -> None:
-    groups, excluded, unstamped = report.group_prs(recorded_prs())
-    assert [(g.harness_id, len(g.prs)) for g in groups] == [("h_aaaaaaaaaaaa", 6), ("h_bbbbbbbbbbbb", 7)]
-    assert [e.number for e in excluded] == [3920]
-    assert unstamped == 1
+    grouping = report.group_prs(recorded_prs())
+    assert [(g.harness_id, len(g.prs)) for g in grouping.versions] == [("h_aaaaaaaaaaaa", 6), ("h_bbbbbbbbbbbb", 7)]
+    assert [e.number for e in grouping.excluded] == [3920]
+    assert grouping.unstamped == 1
 
-    rows = report.build_rows(groups, recorded_history(), NOW)
-    assert all("not enough data" in r[-1] for r in rows)
-    markdown = report.render_markdown("pallets/click", "2026-11-01", rows, excluded, unstamped)
+    versions, comparisons = report.pr_tables(grouping, recorded_history(), NOW)
+    assert all("not enough data" in r[-1] for r in versions.rows)
+    assert comparisons.rows == [["h_aaaaaaaaaaaa → h_bbbbbbbbbbbb", "all", "not enough data (n<20 per group)", "6 / 7"]]
+    markdown = report.render_markdown("t", [versions, comparisons])
     assert "| h_bbbbbbbbbbbb | claude-opus-5-5 | 7 | 7/7 (" in markdown
 
 
+def test_identical_arms_compare_to_zero_with_interval_spanning_it() -> None:
+    prs = report.parse_prs((FIXTURES / "gh_prs.json").read_text())
+    grouping = report.group_prs(armed_copies(prs, "control", 10_000) + armed_copies(prs, "strict", 20_000))
+    rows = [r for r in report.comparison_rows(grouping, recorded_history()) if r[0].startswith("rule:")]
+    assert [r[1] for r in rows] == [
+        "Merged",
+        "Changes-requested rounds",
+        "Review comments /100 lines",
+        "Hours to merge",
+        "Failing-CI commits",
+        "Reverted ≤14d",
+    ]
+    assert all(r[0] == "rule: control → strict" and r[3] == "30 / 30" for r in rows)
+    assert rows[1][2].startswith("+0.00 (") and rows[0][2].startswith("+0.0 pp (")
+
+
 def test_revert_within_window_is_counted() -> None:
-    groups, _, _ = report.group_prs(recorded_prs())
-    target = groups[1].prs[-1]
+    grouping = report.group_prs(recorded_prs())
+    target = grouping.versions[1].prs[-1]
     assert target.mergeCommit and target.mergedAt
     revert = report.BaseCommit(
         message=f'Revert "x"\n\nThis reverts commit {target.mergeCommit.oid}.', committedDate=target.mergedAt
