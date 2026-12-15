@@ -17,6 +17,17 @@ class HarnessError(RuntimeError):
     """The harness could not be fingerprinted."""
 
 
+class Experiment(BaseModel):
+    name: str
+    arms: dict[str, str | None]
+
+
+class Arm(BaseModel):
+    experiment: str
+    name: str
+    path: str | None
+
+
 class Plugin(BaseModel):
     id: str
     scope: str
@@ -106,9 +117,44 @@ def personal_files(project: Path, home: Path) -> dict[str, Path]:
     return files
 
 
-def collect_manifest(project: Path, home: Path, plugins: list[Plugin]) -> dict[str, str]:
+EXPERIMENT_FILE = ".claude/hindsight/experiment.json"
+SHARED_PREFIXES = ("project:", "experiment:", "plugin:project:")
+
+
+def load_experiment(project: Path) -> Experiment | None:
+    path = project / EXPERIMENT_FILE
+    if not path.is_file():
+        return None
+    try:
+        experiment = Experiment.model_validate_json(path.read_text())
+    except ValidationError as error:
+        raise HarnessError(f"{path} is not a valid experiment: {error}") from error
+    if "control" not in experiment.arms:
+        raise HarnessError(f"{path}: experiment {experiment.name!r} needs an arm named 'control'")
+    for arm, arm_path in experiment.arms.items():
+        if arm_path is not None and not (project / arm_path).is_file():
+            raise HarnessError(f"{path}: arm {arm!r} points at missing file {arm_path}")
+    return experiment
+
+
+def assign_arm(experiment: Experiment, session_id: str) -> Arm:
+    """Salted SHA-256 bucketing: same session, same arm; experiments assign independently."""
+    arms = sorted(experiment.arms)
+    bucket = int(hashlib.sha256(f"{experiment.name}:{session_id}".encode()).hexdigest(), 16) % len(arms)
+    return Arm(experiment=experiment.name, name=arms[bucket], path=experiment.arms[arms[bucket]])
+
+
+def shared_components(components: dict[str, str]) -> dict[str, str]:
+    """Components every developer on the project shares; the harness ID covers only these."""
+    return {k: v for k, v in components.items() if k.startswith(SHARED_PREFIXES)}
+
+
+def collect_manifest(project: Path, home: Path, plugins: list[Plugin], arm: Arm | None) -> dict[str, str]:
     """Component name to Hash1, for everything in the project and home that shapes the agent."""
     components: dict[str, str] = {}
+    if arm is not None:
+        arm_files = {arm.path: project / arm.path} if arm.path else {}
+        components[f"experiment:{arm.experiment}:{arm.name}"] = hash1(arm_files)
     for path in instruction_files(project):
         components[f"project:instructions:{path}"] = hash1({path: project / path})
 
@@ -129,7 +175,7 @@ def collect_manifest(project: Path, home: Path, plugins: list[Plugin]) -> dict[s
         components["project:settings"] = hash1(settings)
 
     for plugin in plugins:
-        components[f"plugin:{plugin.id}"] = hash1(tree_files(Path(plugin.installPath), plugin.id))
+        components[f"plugin:{plugin.scope}:{plugin.id}"] = hash1(tree_files(Path(plugin.installPath), plugin.id))
 
     personal = personal_files(project, home)
     if personal:

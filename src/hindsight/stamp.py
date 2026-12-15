@@ -9,18 +9,23 @@ from pathlib import Path
 from pydantic import BaseModel, TypeAdapter
 
 from hindsight.harness import (
+    Arm,
     HarnessError,
+    assign_arm,
     claude_code_version,
     collect_manifest,
     enabled_plugins,
     git,
     harness_id,
+    load_experiment,
+    shared_components,
 )
 
 SESSION_ENV = "HINDSIGHT_SESSION"
 TRAILER_ID = "Harness-Id"
 TRAILER_MODEL = "Harness-Model"
 TRAILER_CLIENT = "Harness-Claude-Code"
+TRAILER_ARM = "Harness-Arm"
 
 
 class SessionStartInput(BaseModel):
@@ -32,13 +37,15 @@ class SessionStartInput(BaseModel):
 class Session(BaseModel):
     harness_id: str
     project: str
+    arm: Arm | None
     model: str | None
     claude_code_version: str
     started_at: str
 
 
 def save_manifest(state: Path, components: dict[str, str]) -> str:
-    hid = harness_id(components)
+    """Store every component under the ID of the shared ones; returns that ID."""
+    hid = harness_id(shared_components(components))
     path = state / "manifests" / f"{hid}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(components, indent=2, sort_keys=True) + "\n")
@@ -69,16 +76,38 @@ def save_session(state: Path, session_id: str, session: Session) -> None:
     path.write_text(session.model_dump_json(indent=2) + "\n")
 
 
-def current_harness(state: Path, project: Path, home: Path) -> str:
-    return save_manifest(state, collect_manifest(project, home, enabled_plugins(project)))
+def current_harness(state: Path, project: Path, home: Path, arm: Arm | None) -> str:
+    return save_manifest(state, collect_manifest(project, home, enabled_plugins(project), arm))
 
 
-def stamp_session(state: Path, hook_input: SessionStartInput, project_dir: Path, home: Path, env_file: Path) -> Session:
-    """SessionStart: fingerprint the harness, record the session, export its ID to Claude's Bash commands."""
-    project = Path(git(project_dir, "rev-parse", "--show-toplevel").strip())
+def repo_root(path: Path) -> Path | None:
+    """The enclosing git work tree, or None when path is outside any repository."""
+    result = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], cwd=path, capture_output=True, text=True, check=False
+    )
+    if result.returncode == 0:
+        return Path(result.stdout.strip())
+    if "not a git repository" in result.stderr:
+        return None
+    raise HarnessError(f"git rev-parse --show-toplevel in {path} exited {result.returncode}: {result.stderr.strip()}")
+
+
+def stamp_session(
+    state: Path, hook_input: SessionStartInput, project_dir: Path, home: Path, env_file: Path
+) -> Session | None:
+    """SessionStart: fingerprint the harness, record the session, export its ID to Claude's Bash commands.
+
+    Returns None outside a git repository, which Hindsight does not measure.
+    """
+    project = repo_root(project_dir)
+    if project is None:
+        return None
+    experiment = load_experiment(project)
+    arm = assign_arm(experiment, hook_input.session_id) if experiment else None
     session = Session(
-        harness_id=current_harness(state, project, home),
+        harness_id=current_harness(state, project, home, arm),
         project=str(project),
+        arm=arm,
         model=hook_input.model,
         claude_code_version=claude_code_version(),
         started_at=datetime.now(UTC).isoformat(),
@@ -89,14 +118,23 @@ def stamp_session(state: Path, hook_input: SessionStartInput, project_dir: Path,
     return session
 
 
+def arm_context(session: Session) -> str | None:
+    """The assigned arm's text, for SessionStart `additionalContext`; None for a control or no experiment."""
+    if session.arm is None or session.arm.path is None:
+        return None
+    return (Path(session.project) / session.arm.path).read_text()
+
+
 def commit_trailers(state: Path, session_id: str, home: Path) -> list[str]:
     """Trailers for a commit made in this session; mixed if the harness changed since it started."""
     session = load_session(state, session_id)
-    now = current_harness(state, Path(session.project), home)
+    now = current_harness(state, Path(session.project), home, session.arm)
     hid = session.harness_id if now == session.harness_id else f"mixed {session.harness_id} {now}"
     trailers = [f"{TRAILER_ID}: {hid}", f"{TRAILER_CLIENT}: {session.claude_code_version}"]
     if session.model:
         trailers.append(f"{TRAILER_MODEL}: {session.model}")
+    if session.arm:
+        trailers.append(f"{TRAILER_ARM}: {session.arm.experiment}/{session.arm.name}")
     return trailers
 
 

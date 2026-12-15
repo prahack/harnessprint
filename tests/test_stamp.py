@@ -97,3 +97,49 @@ def test_claude_session_commit_gets_trailers_and_human_commit_does_not(repo: Pat
     run(["git", "commit", "-qam", "edit harness mid-session"], repo, claude_env)
     message = run(["git", "log", "-1", "--format=%B"], repo, env)
     assert f"Harness-Id: mixed {first_id} h_" in message
+
+
+def start_session(repo: Path, env: dict[str, str], session_id: str) -> str:
+    hook_env = env | {"CLAUDE_PROJECT_DIR": str(repo), "CLAUDE_ENV_FILE": str(repo.parent / f"env-{session_id}")}
+    payload = json.dumps({"session_id": session_id, "source": "startup", "cwd": str(repo)})
+    return run([sys.executable, "-m", "hindsight", "stamp", "session"], repo, hook_env, payload)
+
+
+def session_state(env: dict[str, str], session_id: str) -> dict[str, object]:
+    path = Path(env["XDG_STATE_HOME"]) / "hindsight" / "sessions" / f"{session_id}.json"
+    loaded: dict[str, object] = json.loads(path.read_text())
+    return loaded
+
+
+def test_personal_edit_keeps_the_shared_harness_id(repo: Path, env: dict[str, str]) -> None:
+    start_session(repo, env, "before")
+    (Path(env["HOME"]) / ".claude" / "CLAUDE.md").write_text("changed personal rules\n")
+    start_session(repo, env, "after")
+    assert session_state(env, "before")["harness_id"] == session_state(env, "after")["harness_id"]
+
+
+def test_experiment_injects_the_treatment_arm_and_stamps_it(repo: Path, env: dict[str, str]) -> None:
+    arms = repo / ".claude" / "hindsight"
+    arms.mkdir(parents=True)
+    (arms / "strict.md").write_text("This repository requires a test with every change.\n")
+    (arms / "experiment.json").write_text(
+        json.dumps({"name": "tests-rule", "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}})
+    )
+    outputs = {sid: start_session(repo, env, sid) for sid in (f"s{i}" for i in range(12))}
+    by_arm: dict[str, list[str]] = {}
+    for sid in outputs:
+        arm = session_state(env, sid)["arm"]
+        assert isinstance(arm, dict)
+        by_arm.setdefault(str(arm["name"]), []).append(sid)
+    assert set(by_arm) == {"control", "strict"}
+    strict, control = by_arm["strict"][0], by_arm["control"][0]
+    assert json.loads(outputs[strict])["hookSpecificOutput"]["additionalContext"].startswith("This repository")
+    assert outputs[control] == ""
+    assert start_session(repo, env, strict) == outputs[strict]
+    assert session_state(env, strict)["harness_id"] != session_state(env, control)["harness_id"]
+
+    run([sys.executable, "-m", "hindsight", "install"], repo, env)
+    (repo / "c.txt").write_text("c\n")
+    run(["git", "add", "c.txt"], repo, env)
+    run(["git", "commit", "-qm", "arm change"], repo, env | {"HINDSIGHT_SESSION": strict})
+    assert "Harness-Arm: tests-rule/strict" in run(["git", "log", "-1", "--format=%B"], repo, env)
