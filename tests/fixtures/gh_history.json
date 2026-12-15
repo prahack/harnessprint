@@ -1,0 +1,232 @@
+[
+ {
+  "data": {
+   "repository": {
+    "defaultBranchRef": {
+     "target": {
+      "history": {
+       "pageInfo": {
+        "hasNextPage": false,
+        "endCursor": "656c391b60c93f2cb052967f7e9c66a8d678900d 52"
+       },
+       "nodes": [
+        {
+         "message": "Remove deprecations 9.0 (#3929)",
+         "committedDate": "2026-12-10T00:37:21Z"
+        },
+        {
+         "message": "Add pr to changelog.",
+         "committedDate": "2026-12-10T00:34:46Z"
+        },
+        {
+         "message": "Remove more deprecated functionality\n\n- click.utils.LazyFile\n- click.utils.KeepOpenFile\n- click.utils.make_default_short_help\n- click.utils.PacifyFlushWrapper\n- click.utils.safecall\n- Parameter.human_readable_name\n- CliRunner.isolated_filesystem",
+         "committedDate": "2026-12-10T00:30:31Z"
+        },
+        {
+         "message": "Remove BaseCommand, MultiCommand, get_binary_stream, get_text_stream.",
+         "committedDate": "2026-12-10T00:13:46Z"
+        },
+        {
+         "message": "Parser rewrite 2 (#3924)",
+         "committedDate": "2026-12-09T18:37:53Z"
+        },
+        {
+         "message": "Apply patches, add tests, fix typos to get branch to mergeable state\n\n- Note _base_utils use for unwinding core.py circular imports.\n- Remove empty _parser.py and note better parse error messages.\n- Test negative integers as option values.\n- Note Context.protected_args is removed.\n- Restore invalid start character error for option names.\n- Test suggestions with token_normalize_func.\n- Suggest names using the normalized token, show the typed token.\n- Raise error when option declared more than once.\n- Deprecate Parameter.consume_value.\n- Hide handle_parse_result implementation.\n- Ensure _consume_value only gets list for multiple.\n- Restore shell completion action to pre parser rewrite.\n- Disallow optional arguments before variadatics unless both are optional.\n- Update CHANGES.md\n- Apply patch to use old parser behavior for arguments after variadic.",
+         "committedDate": "2026-12-09T18:30:36Z"
+        },
+        {
+         "message": "Move methods to invocation order.",
+         "committedDate": "2026-11-19T09:32:11Z"
+        },
+        {
+         "message": "Factor into _scan_tokens.",
+         "committedDate": "2026-11-19T09:29:00Z"
+        },
+        {
+         "message": "Use dataclass for tables.",
+         "committedDate": "2026-11-19T09:21:56Z"
+        },
+        {
+         "message": "Factor out assign_args.",
+         "committedDate": "2026-11-19T08:55:09Z"
+        },
+        {
+         "message": "Convert _build_opt_tables to static method.",
+         "committedDate": "2026-11-19T08:38:27Z"
+        },
+        {
+         "message": "Factor build opt tables into method.",
+         "committedDate": "2026-11-19T08:33:11Z"
+        },
+        {
+         "message": "Make parse args private.",
+         "committedDate": "2026-11-19T08:21:52Z"
+        },
+        {
+         "message": "Unwind factor into own function due to circular imports.",
+         "committedDate": "2026-11-19T08:18:59Z"
+        },
+        {
+         "message": "Factor command parser into function. Unwind circular imports a bit.",
+         "committedDate": "2026-11-19T07:58:59Z"
+        },
+        {
+         "message": "Move parser to _parser.",
+         "committedDate": "2026-11-19T07:42:33Z"
+        },
+        {
+         "message": "Merge branch 'main' into parser-rewrite-2",
+         "committedDate": "2026-11-19T07:27:15Z"
+        },
+        {
+         "message": "Upgrade to 3.11 plus.",
+         "committedDate": "2026-11-19T07:25:24Z"
+        },
+        {
+         "message": "Remove parser deprecations. Make split_arg_string public.",
+         "committedDate": "2026-11-19T07:18:52Z"
+        },
+        {
+         "message": "Fix name clash after normalization such that name becomes unreachable",
+         "committedDate": "2026-11-19T06:59:42Z"
+        },
+        {
+         "message": "Add test cases to cover corner cases.",
+         "committedDate": "2026-11-19T06:40:41Z"
+        },
+        {
+         "message": "Rip out old parser.",
+         "committedDate": "2026-11-19T06:13:06Z"
+        },
+        {
+         "message": "Python 3.11 cleanups (#3921)",
+         "committedDate": "2026-11-16T17:03:40Z"
+        },
+        {
+         "message": "Drop `Sentinel.__copy__` and `__deepcopy__`, test its `object()` values",
+         "committedDate": "2026-11-16T10:22:16Z"
+        },
+        {
+         "message": "Use `t.Self` and `catch_warnings()` filter arguments",
+         "committedDate": "2026-11-14T10:56:29Z"
+        },
+        {
+         "message": "Drop support for Python 3.10 (#3920)",
+         "committedDate": "2026-11-12T16:38:08Z"
+        },
+        {
+         "message": "The parameter receives an open file object, not a path (#3918)",
+         "committedDate": "2026-11-12T16:33:05Z"
+        },
+        {
+         "message": "Help pages no longer break a line within a hyphenated word (#3902)",
+         "committedDate": "2026-11-12T16:28:54Z"
+        },
+        {
+         "message": "Drop support for Python 3.10",
+         "committedDate": "2026-11-12T12:59:21Z"
+        },
+        {
+         "message": "The parameter receives an open file object, not a path",
+         "committedDate": "2026-11-12T10:29:41Z"
+        },
+        {
+         "message": "Help pages no longer break a line within a hyphenated word\n\nCloses #3362, reverts part of #3420.",
+         "committedDate": "2026-11-12T09:00:57Z"
+        },
+        {
+         "message": "Rebase changes for parser on main.",
+         "committedDate": "2026-11-12T01:01:38Z"
+        },
+        {
+         "message": "Merge stable into main (#3911)",
+         "committedDate": "2026-11-06T17:58:14Z"
+        },
+        {
+         "message": "Document Click UI scope and direction (#3898)",
+         "committedDate": "2026-11-06T17:56:04Z"
+        },
+        {
+         "message": "Add `context_settings` parameter to `CliRunner.invoke` (#3896)",
+         "committedDate": "2026-11-06T17:50:06Z"
+        },
+        {
+         "message": "Add Python 3.15 to the test matrix (#3909)",
+         "committedDate": "2026-11-06T17:49:02Z"
+        },
+        {
+         "message": "Merge stable into main (#3910)",
+         "committedDate": "2026-11-06T17:48:11Z"
+        },
+        {
+         "message": "Merge branch 'main' into stable",
+         "committedDate": "2026-11-06T17:45:05Z"
+        },
+        {
+         "message": "Release 8.5.1 (#3908)",
+         "committedDate": "2026-11-06T17:37:26Z"
+        },
+        {
+         "message": "Document Click UI scope and give `click-contrib` its own section",
+         "committedDate": "2026-11-06T08:33:59Z"
+        },
+        {
+         "message": "Add `context_settings` parameter to `CliRunner.invoke`\n\nCloses #2110",
+         "committedDate": "2026-11-06T07:20:06Z"
+        },
+        {
+         "message": "Add Python 3.15 to the test matrix",
+         "committedDate": "2026-11-06T07:11:34Z"
+        },
+        {
+         "message": "Release version 8.5.1",
+         "committedDate": "2026-11-06T06:25:43Z"
+        },
+        {
+         "message": "Remove documentation changelog entry.",
+         "committedDate": "2026-11-06T06:24:46Z"
+        },
+        {
+         "message": "Add a standalone application guide for Nuitka (#3897)",
+         "committedDate": "2026-11-06T06:02:02Z"
+        },
+        {
+         "message": "Print `\\x04` and `\\x1a` input bytes as `^D` and `^Z` in `CliRunner` (#3878)",
+         "committedDate": "2026-11-06T05:58:35Z"
+        },
+        {
+         "message": "Remove issue and PR references outside the changelog (#3905)",
+         "committedDate": "2026-11-06T05:15:17Z"
+        },
+        {
+         "message": "Remove issue and PR references outside the changelog",
+         "committedDate": "2026-11-06T05:06:58Z"
+        },
+        {
+         "message": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3` (#3906)",
+         "committedDate": "2026-11-05T13:51:54Z"
+        },
+        {
+         "message": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3`",
+         "committedDate": "2026-11-05T11:36:50Z"
+        },
+        {
+         "message": "Add a standalone application guide for Nuitka\n\nAdopt the same template as the Briefcase tutorial proposed in #3315.",
+         "committedDate": "2026-11-05T07:54:46Z"
+        },
+        {
+         "message": "Stop passing a deprecated command's help text through `gettext` (#3901)",
+         "committedDate": "2026-11-04T18:53:30Z"
+        },
+        {
+         "message": "Additional round-trip tests for `unstyle()` (#3899)",
+         "committedDate": "2026-11-01T17:57:56Z"
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+]

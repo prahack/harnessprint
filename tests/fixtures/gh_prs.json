@@ -1,0 +1,1200 @@
+[
+ {
+  "data": {
+   "search": {
+    "pageInfo": {
+     "hasNextPage": false,
+     "endCursor": "Y3Vyc29yOjE1"
+    },
+    "nodes": [
+     {
+      "number": 3929,
+      "title": "Remove deprecations 9.0",
+      "state": "MERGED",
+      "createdAt": "2026-12-10T00:32:26Z",
+      "updatedAt": "2026-12-10T00:37:28Z",
+      "mergedAt": "2026-12-10T00:37:22Z",
+      "additions": 65,
+      "deletions": 331,
+      "mergeCommit": {
+       "oid": "656c391b60c93f2cb052967f7e9c66a8d678900d"
+      },
+      "commits": {
+       "totalCount": 3,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "4b302e62fd7b8bb3904209876d4ad3938172c87e",
+          "message": "Remove BaseCommand, MultiCommand, get_binary_stream, get_text_stream.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "b55b5e23b195bd63c63610333f8fe16fa5b71791",
+          "message": "Remove more deprecated functionality\n\n- click.utils.LazyFile\n- click.utils.KeepOpenFile\n- click.utils.make_default_short_help\n- click.utils.PacifyFlushWrapper\n- click.utils.safecall\n- Parameter.human_readable_name\n- CliRunner.isolated_filesystem",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "e283178caea06b0cd36c3b57a6f5387c07d43ad3",
+          "message": "Add pr to changelog.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3924,
+      "title": "Parser rewrite 2",
+      "state": "MERGED",
+      "createdAt": "2026-11-19T07:21:30Z",
+      "updatedAt": "2026-12-10T14:34:08Z",
+      "mergedAt": "2026-12-09T18:37:54Z",
+      "additions": 1334,
+      "deletions": 807,
+      "mergeCommit": {
+       "oid": "4f776f287abe8ccccad8085ecfd8e1dbf33466f0"
+      },
+      "commits": {
+       "totalCount": 18,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "af64958a2847c4c0a696af79afcc7d4d7b6136f6",
+          "message": "Rebase changes for parser on main.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "50b6889be925ae4959814d09749f7fcdfaa9a1ff",
+          "message": "Rip out old parser.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "6ca1f700e9d8c79517b04f6b004d92f6271c9183",
+          "message": "Add test cases to cover corner cases.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "7e2545f4d99bf0233020e6e1c04d2f4e2f46b259",
+          "message": "Fix name clash after normalization such that name becomes unreachable",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "23c6b93077936e08d82f69a65d78deb274e1d6b1",
+          "message": "Remove parser deprecations. Make split_arg_string public.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "73686c28ffb3e9b03fd945137052fea924e69770",
+          "message": "Upgrade to 3.11 plus.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "51054b8472203ddb65c607945d007344be1301d8",
+          "message": "Merge branch 'main' into parser-rewrite-2",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "d77c32b28743b93111a2835133605d4a2abfe949",
+          "message": "Move parser to _parser.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "9016a2b6766da05538b22f44ca3d82b863024676",
+          "message": "Factor command parser into function. Unwind circular imports a bit.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "5fa30a17220f50dee33f5d3d3319376cfa7222a2",
+          "message": "Unwind factor into own function due to circular imports.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "733b6f7c948d4fce0850e67a7c50943f99abe21c",
+          "message": "Make parse args private.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "e08755d07896d9f1bb3841ed1912add26168c56b",
+          "message": "Factor build opt tables into method.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "c12397bcc06f923e45b1779031ea91365f07b19e",
+          "message": "Convert _build_opt_tables to static method.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "0fde8db332b13ea7e9218d895b70ea16ce301930",
+          "message": "Factor out assign_args.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "4e32cda76eaf0026f58cf70d060a255ebd486e0a",
+          "message": "Use dataclass for tables.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "0ba0f958969076b1c7bff3dc7a3bbb27007d3762",
+          "message": "Factor into _scan_tokens.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "1ef22c0d2d94b7d52c0d17a80f09ee2e0a85e8f4",
+          "message": "Move methods to invocation order.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "7a81527cb44fad28614e214b9c1089a6b0757659",
+          "message": "Apply patches, add tests, fix typos to get branch to mergeable state\n\n- Note _base_utils use for unwinding core.py circular imports.\n- Remove empty _parser.py and note better parse error messages.\n- Test negative integers as option values.\n- Note Context.protected_args is removed.\n- Restore invalid start character error for option names.\n- Test suggestions with token_normalize_func.\n- Suggest names using the normalized token, show the typed token.\n- Raise error when option declared more than once.\n- Deprecate Parameter.consume_value.\n- Hide handle_parse_result implementation.\n- Ensure _consume_value only gets list for multiple.\n- Restore shell completion action to pre parser rewrite.\n- Disallow optional arguments before variadatics unless both are optional.\n- Update CHANGES.md\n- Apply patch to use old parser behavior for arguments after variadic.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 47,
+       "nodes": [
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "CHANGES_REQUESTED",
+         "comments": {
+          "totalCount": 17
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "CHANGES_REQUESTED",
+         "comments": {
+          "totalCount": 6
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "CHANGES_REQUESTED",
+         "comments": {
+          "totalCount": 2
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        }
+       ]
+      }
+     },
+     {
+      "number": 3921,
+      "title": "Python 3.11 cleanups",
+      "state": "MERGED",
+      "createdAt": "2026-11-14T11:04:18Z",
+      "updatedAt": "2026-12-10T00:43:34Z",
+      "mergedAt": "2026-11-16T17:03:41Z",
+      "additions": 18,
+      "deletions": 24,
+      "mergeCommit": {
+       "oid": "08b803cf32ceb2ae6a772c62d5da42757a897d44"
+      },
+      "commits": {
+       "totalCount": 2,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "884772088134d701385458a99bb6da0a5bb80d42",
+          "message": "Use `t.Self` and `catch_warnings()` filter arguments",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "34e513b402804d0ab489b586ab3d7eb90a261bda",
+          "message": "Drop `Sentinel.__copy__` and `__deepcopy__`, test its `object()` values",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 3,
+       "nodes": [
+        {
+         "state": "CHANGES_REQUESTED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        }
+       ]
+      }
+     },
+     {
+      "number": 3920,
+      "title": "Drop support for Python 3.10",
+      "state": "MERGED",
+      "createdAt": "2026-11-12T12:58:26Z",
+      "updatedAt": "2026-12-10T00:43:29Z",
+      "mergedAt": "2026-11-12T16:38:08Z",
+      "additions": 92,
+      "deletions": 417,
+      "mergeCommit": {
+       "oid": "e38188e9e205005d5af5f9e59df51904c984586a"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "a2b9b2f29580aa253fdbc210718f047a1e98b916",
+          "message": "Drop support for Python 3.10",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        }
+       ]
+      }
+     },
+     {
+      "number": 3919,
+      "title": "Run the short stress jobs nightly, separate them from long tests",
+      "state": "MERGED",
+      "createdAt": "2026-11-12T11:02:16Z",
+      "updatedAt": "2026-12-10T00:42:54Z",
+      "mergedAt": "2026-11-15T02:34:27Z",
+      "additions": 40,
+      "deletions": 13,
+      "mergeCommit": {
+       "oid": "25b998df062b240c95e3686c93c729f28ab11a3d"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "c683b4a504146b97a3ade86214976d5510e54d54",
+          "message": "Run the `stress` tox env in the nightly Stress jobs",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        }
+       ]
+      }
+     },
+     {
+      "number": 3918,
+      "title": "The parameter receives an open file object, not a path",
+      "state": "MERGED",
+      "createdAt": "2026-11-12T10:30:46Z",
+      "updatedAt": "2026-12-10T00:42:50Z",
+      "mergedAt": "2026-11-12T16:33:06Z",
+      "additions": 3,
+      "deletions": 0,
+      "mergeCommit": {
+       "oid": "8d0cd41bb5c36b792cc3a22d2c668472b8b9b079"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "cad975587f91ca2c9dde0ccaaaa75aa33a39554c",
+          "message": "The parameter receives an open file object, not a path",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3917,
+      "title": "Document `catch_exceptions` in the testing guide",
+      "state": "MERGED",
+      "createdAt": "2026-11-12T10:16:14Z",
+      "updatedAt": "2026-12-10T00:42:47Z",
+      "mergedAt": "2026-11-13T06:34:29Z",
+      "additions": 63,
+      "deletions": 0,
+      "mergeCommit": {
+       "oid": "7512fb54ad93056eccf1577e6aa9c08ac30cf371"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "feede108dbc632593726dccc114b0940b43787fe",
+          "message": "Document `catch_exceptions` in the testing guide\n\nRelated to #136 #264 #1763 #1787 #2817",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3912,
+      "title": "Add missing link to #3818 and fix release date",
+      "state": "MERGED",
+      "createdAt": "2026-11-07T04:39:38Z",
+      "updatedAt": "2026-12-10T00:41:51Z",
+      "mergedAt": "2026-11-07T14:58:20Z",
+      "additions": 2,
+      "deletions": 2,
+      "mergeCommit": {
+       "oid": "1077444068ebd88628128f7b4c0803296668ab79"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "e96a64ee50471d62f694175bdabebeca0ec58e69",
+          "message": "Add missing link to #3818 and fix release date",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3911,
+      "title": "Merge stable into main",
+      "state": "MERGED",
+      "createdAt": "2026-11-06T17:56:58Z",
+      "updatedAt": "2026-12-10T00:41:54Z",
+      "mergedAt": "2026-11-06T17:58:15Z",
+      "additions": 49,
+      "deletions": 24,
+      "mergeCommit": {
+       "oid": "8abb77a8432e03ed14a95f972b44f905279415a7"
+      },
+      "commits": {
+       "totalCount": 4,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "40134e1a8521d655984877abfbe80b87e3e67b49",
+          "message": "Add Python 3.15 to the test matrix",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "94ad94f33ca7e0a04748cf9c084e343e7a608dfa",
+          "message": "Document Click UI scope and give `click-contrib` its own section",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "e57387dc36b03720a3fa721f46f60700e1e8e345",
+          "message": "Add Python 3.15 to the test matrix (#3909)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "2e2fcd59e6873d9eb6f302b93f951f276634f76b",
+          "message": "Document Click UI scope and direction (#3898)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3910,
+      "title": "Merge stable into main",
+      "state": "MERGED",
+      "createdAt": "2026-11-06T17:41:11Z",
+      "updatedAt": "2026-11-22T00:20:11Z",
+      "mergedAt": "2026-11-06T17:48:12Z",
+      "additions": 675,
+      "deletions": 503,
+      "mergeCommit": {
+       "oid": "dd149eb3129d887a22202c3fafa5ceb0e0d7018d"
+      },
+      "commits": {
+       "totalCount": 18,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "c53d3732b98c764932e146c007146ad402acb229",
+          "message": "Fix `show_envvar` output for a sequence or an empty `envvar`",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "8c73ff134480f436faa0d041bd19aaf949aac22c",
+          "message": "Fix `show_envvar` output for a sequence or an empty `envvar` (#3884)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "685dadf1499d785082ab2c0b8e7c226b200b968d",
+          "message": "Add more round-trip tests for `unstyle()`\n\nAdd explicit exception unstyling test to cover #2419",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "5c1963ae06bf17094f67dcb8f64c089ef1e52209",
+          "message": "Document `less` interruption behavior\n\nCloses #3886",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "5e7cf6b6db197de4259e91b299bd4313beb481b4",
+          "message": "Document `less` interruption behavior (#3900)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "c4dd0cd968f61d0ee7a163af810bd695ed893ec3",
+          "message": "Stop passing a deprecated command's help text through `gettext`",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "6d34602f4b0668a61873af1c547bfd40cb7deffc",
+          "message": "Additional round-trip tests for `unstyle()` (#3899)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "5125851aaa19840c82b9811193b2c2d6cf245326",
+          "message": "Stop passing a deprecated command's help text through `gettext` (#3901)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "ff0c3692a06e3bbf464ab31fe745cce02dfd16ca",
+          "message": "Add a standalone application guide for Nuitka\n\nAdopt the same template as the Briefcase tutorial proposed in #3315.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "9048ab0c885f3a5a320f00559d0cbb8769113741",
+          "message": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3`",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "4fd4206320e521878c1a8b532a6e1abe03622e9f",
+          "message": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3` (#3906)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "df7fe0b97297d07748dc2f88008e2bd136e0cf43",
+          "message": "Remove issue and PR references outside the changelog",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "473f65225cfc65f996ab005e488d4fd4a0e5b0bd",
+          "message": "Remove issue and PR references outside the changelog (#3905)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "16da191cb11639a6386178303c1d6ceaa1967bad",
+          "message": "Add a standalone application guide for Nuitka (#3897)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "1ff766d6a38cf80d9b881e629ec5037e793c2bcf",
+          "message": "Remove documentation changelog entry.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+          "message": "Release version 8.5.1",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "57d9ac6c2cf793217c7d7b5386281539f17d701c",
+          "message": "Release 8.5.1 (#3908)",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        },
+        {
+         "commit": {
+          "oid": "831a687bc823391fa9897536081e0f81b0f7057b",
+          "message": "Merge branch 'main' into stable",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3909,
+      "title": "Add Python 3.15 to the test matrix",
+      "state": "MERGED",
+      "createdAt": "2026-11-06T07:15:32Z",
+      "updatedAt": "2026-12-10T00:41:46Z",
+      "mergedAt": "2026-11-06T17:49:02Z",
+      "additions": 14,
+      "deletions": 12,
+      "mergeCommit": {
+       "oid": "e57387dc36b03720a3fa721f46f60700e1e8e345"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "40134e1a8521d655984877abfbe80b87e3e67b49",
+          "message": "Add Python 3.15 to the test matrix",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3908,
+      "title": "Release 8.5.1",
+      "state": "MERGED",
+      "createdAt": "2026-11-06T06:26:51Z",
+      "updatedAt": "2026-11-30T21:09:57Z",
+      "mergedAt": "2026-11-06T17:37:27Z",
+      "additions": 3,
+      "deletions": 4,
+      "mergeCommit": {
+       "oid": "57d9ac6c2cf793217c7d7b5386281539f17d701c"
+      },
+      "commits": {
+       "totalCount": 2,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "1ff766d6a38cf80d9b881e629ec5037e793c2bcf",
+          "message": "Remove documentation changelog entry.",
+          "statusCheckRollup": null
+         }
+        },
+        {
+         "commit": {
+          "oid": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+          "message": "Release version 8.5.1",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3906,
+      "title": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3`",
+      "state": "MERGED",
+      "createdAt": "2026-11-05T11:37:56Z",
+      "updatedAt": "2026-11-21T00:18:34Z",
+      "mergedAt": "2026-11-05T13:51:55Z",
+      "additions": 1,
+      "deletions": 1,
+      "mergeCommit": {
+       "oid": "4fd4206320e521878c1a8b532a6e1abe03622e9f"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "9048ab0c885f3a5a320f00559d0cbb8769113741",
+          "message": "Bump `pypa/gh-action-pypi-publish` to `v1.14.3`",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 0,
+       "nodes": []
+      }
+     },
+     {
+      "number": 3905,
+      "title": "Remove issue and PR references outside the changelog",
+      "state": "MERGED",
+      "createdAt": "2026-11-05T10:41:15Z",
+      "updatedAt": "2026-11-21T00:18:33Z",
+      "mergedAt": "2026-11-06T05:15:18Z",
+      "additions": 266,
+      "deletions": 419,
+      "mergeCommit": {
+       "oid": "473f65225cfc65f996ab005e488d4fd4a0e5b0bd"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "df7fe0b97297d07748dc2f88008e2bd136e0cf43",
+          "message": "Remove issue and PR references outside the changelog",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 3,
+       "nodes": [
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        }
+       ]
+      }
+     },
+     {
+      "number": 3902,
+      "title": "Help pages no longer break a line within a hyphenated word",
+      "state": "MERGED",
+      "createdAt": "2026-11-02T07:12:01Z",
+      "updatedAt": "2026-12-10T00:42:00Z",
+      "mergedAt": "2026-11-12T16:28:55Z",
+      "additions": 174,
+      "deletions": 141,
+      "mergeCommit": {
+       "oid": "a46a95c733d0ed72f63cd2915f2bc4a09a7179f9"
+      },
+      "commits": {
+       "totalCount": 1,
+       "nodes": [
+        {
+         "commit": {
+          "oid": "7996a89c5a4ce1c451e2e1c9c5a00eb0c844d4ce",
+          "message": "Help pages no longer break a line within a hyphenated word\n\nCloses #3362, reverts part of #3420.",
+          "statusCheckRollup": {
+           "state": "SUCCESS"
+          }
+         }
+        }
+       ]
+      },
+      "reviews": {
+       "totalCount": 7,
+       "nodes": [
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        },
+        {
+         "state": "COMMENTED",
+         "comments": {
+          "totalCount": 1
+         }
+        },
+        {
+         "state": "APPROVED",
+         "comments": {
+          "totalCount": 0
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+]
