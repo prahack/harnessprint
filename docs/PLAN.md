@@ -19,6 +19,12 @@ Scope: harness fingerprinting plus a PR outcome report, per [PROPOSAL.md](PROPOS
 | Review "changes requested" | Review `state` enum: `PENDING`, `COMMENTED`, `APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`. | GitHub GraphQL schema `PullRequestReviewState` (introspected) |
 | PR commit list limit | 250 commits per PR on the pulls endpoint. | docs.github.com/en/rest/pulls/pulls |
 | Revert detection | `git revert` writes `This reverts commit <full sha>.` in the body. | git 2.50.1, local check |
+| Claude Code telemetry | With `CLAUDE_CODE_ENABLE_TELEMETRY=1` Claude Code exports `claude_code.cost.usage`, `token.usage`, `active_time.total`, `commit.count`, `lines_of_code.count` and `code_edit_tool.decision` (`decision` = `accept`/`reject`), each tagged with `session.id`. It also attaches `user.email` and account IDs. Default temporality is delta; `OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json` is supported. | code.claude.com/docs/en/monitoring-usage |
+| OTLP/HTTP JSON | Port 4318, path `/v1/metrics`, body `ExportMetricsServiceRequest`; lowerCamelCase keys, int64 as decimal strings, enums as integers (`aggregationTemporality` 1 = delta); receivers ignore unknown fields; success is HTTP 200. | opentelemetry-proto docs/specification.md |
+| Injecting text per session | A SessionStart hook's `hookSpecificOutput.additionalContext` lands at the start of the conversation; plain stdout is also added to context. SessionStart reruns on resume. | hooks#add-context-for-claude |
+| Local install | A directory with `.claude-plugin/marketplace.json` (`name`, `owner`, `plugins[{name, source}]`) is added with `claude plugin marketplace add <dir>`. The docs say a relative-path plugin is read from that directory; **on 2.1.224 `claude plugin install` copied the whole directory, `.venv` included, to `~/.claude/plugins/cache/hindsight/hindsight/<version>`**, so edits need a reinstall. The code follows the observed behaviour. | code.claude.com/docs/en/plugin-marketplaces; local install 2026-12-15 |
+| Hook and telemetry session IDs | `claude` is on `PATH` inside the hook (the version trailer was written). The SessionStart `session_id` equals the `session.id` on every exported metric, and exports arrive with temporality 1 (delta). In `-p` mode SessionStart carried no `model`. | live headless sessions on 2.1.224, 2026-12-15 |
+| Arm text reaches Claude | In live sessions the treatment arm answered with the fact its arm file stated; three control sessions said they were not told. | live headless sessions, 2026-12-15 |
 
 ## Hashing rules
 
@@ -39,7 +45,8 @@ All hashes are SHA-256 over raw file bytes, no newline or encoding normalisation
 | `project:agent:<name>` | `.claude/agents/<name>.md` | Hash1 per file |
 | `project:commands`, `project:output-styles` | `.claude/commands/**`, `.claude/output-styles/**` | Hash1 each |
 | `project:settings` | `.claude/settings.json`, `.mcp.json` | Hash1 |
-| `plugin:<id>` | the enabled plugin's `installPath` | Hash1 of the folder (content, not the version string) |
+| `plugin:<scope>:<id>` | the enabled plugin's `installPath` (`project` scope is shared, others personal) | Hash1 of the folder (content, not the version string) |
+| `experiment:<name>:<arm>` | the assigned arm's Markdown file, or nothing for a `null` arm | Hash1 |
 | `personal` | `~/.claude/CLAUDE.md`, `~/.claude/rules`, `~/.claude/skills`, `~/.claude/agents`, `~/.claude/commands`, `~/.claude/output-styles`, `CLAUDE.local.md` (root and beside each CLAUDE.md or AGENTS.md), `.claude/settings.local.json` | **one** Hash1, nothing else recorded |
 
 Model ID and Claude Code version are recorded beside the harness ID but are **not part of it**. The report groups by harness ID and splits a group when the model changes, so a model upgrade is never read as a harness change.
@@ -84,7 +91,34 @@ Output: Markdown and a single static HTML file per run. Never per person: author
 - **D2 statistics**: Wilson 95% score interval on rates, median and IQR on durations and counts, standard library only. Rejected: Fisher exact and Mann-Whitney U, which add scipy and invite over-reading at n≈20.
 - **D3 quality after merge**: reverts only. Rejected: the same-files heuristic, which counts routine later edits as fixes.
 
+## Evaluation methods (v0.2)
+
+Research on 2026-12-15 against primary sources; each choice names what it beat.
+
+| Method | Source | Use here |
+| --- | --- | --- |
+| Concurrent randomized arms | METR RCT ([2025](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/), [2026 update](https://metr.org/blog/2026-02-24-uplift-update/)); Kohavi, Tang and Xu, *Trustworthy Online Controlled Experiments*, ch. 14 | Sessions are assigned an arm by hashing; removes the time confounding of before/after |
+| Deterministic salted hash assignment | Kohavi et al.; [Assign Experiment Variants at Scale, 2022](https://arxiv.org/abs/2212.08771) | `sha256("<experiment>:<session_id>") mod k`; a resumed session keeps its arm, experiments stay independent |
+| Newcombe hybrid score interval | Newcombe 1998, *Statistics in Medicine* 17:873, method 10 | Difference of two rates; reproduces the published 56/70 vs 48/80 interval (0.0524, 0.3339) |
+| CUPED | [Deng, Xu, Kohavi, Walker, WSDM 2013](https://exp-platform.com/cuped/) | Mean differences adjusted by `log(1 + lines changed)`; never by per-person history |
+| Session as unit of analysis | Kohavi et al. ch. 14 (analysis unit = randomization unit) | Edit rejection is averaged per session before comparing, so many edits in one session do not shrink the interval |
+| Telemetry over OTLP | OpenTelemetry OTLP spec; Claude Code monitoring docs | Session cost, tokens, active time and edit decisions, joined to the harness by `session.id` |
+
+Deferred, each a `TODO` in this plan rather than code:
+
+- TODO(quality-delta): per-PR change in cognitive complexity and static-analysis warnings, the outcome [the RAMP study (arXiv 2608.25241)](https://arxiv.org/abs/2608.25241) found to differ with committed AI configuration. Needs a per-language analyzer run on base and head.
+- TODO(dora): change lead time, change fail rate and deployment rework rate per [dora.dev](https://dora.dev/guides/dora-metrics/), once a measured repo deploys through the GitHub Deployments API.
+- TODO(durability): share of AI lines rewritten within 30 days, from Git AI's `overriden_lines`.
+- TODO(model-switch): `PostModelSwitch` once Claude Code 2.1.251+ is the floor.
+
+## Decisions (v0.2)
+
+- **D4 shared harness ID**: `Harness-Id` hashes only shared components (`project:*`, `experiment:*`, project-scope plugins). The personal layer and user-scope plugins stay in the local manifest. Rejected: the full ID in the trailer, which differs per developer, so groups approach individuals and a public commit would carry a stable per-person pseudonym.
+- **D5 experiments**: `.claude/hindsight/experiment.json` names an experiment and its arms; each arm is a Markdown file injected as SessionStart `additionalContext`, or `null` for no injection; one arm must be `control`. Commits carry `Harness-Arm: <experiment>/<arm>`. Rejected: swapping CLAUDE.md files per session, which races with Claude Code loading them and leaves the working tree dirty.
+- **D6 comparisons**: adjacent versions, and each arm against `control`, get a difference with a 95% interval: Newcombe for rates, CUPED-adjusted mean difference with a Welch normal interval for counts and durations. Both require 20 per group, else "not enough data". No p-values and no winner. Rejected: bootstrap intervals, which add run-to-run noise to a report people compare week to week.
+- **D7 telemetry**: `hindsight collect` is a local OTLP/HTTP JSON receiver that keeps per-session sums of the six metrics above and drops every identity attribute (`user.*`, `organization.id`, `host.*`). The report's session section is per machine. Rejected: running an OpenTelemetry Collector, a second program for one developer to operate.
+- **D8 install**: the repo is its own local marketplace (`hindsight@hindsight`). Rejected: `--plugin-dir`, which lasts one session.
+
 ## Not verified
 
 - The message GitHub's web "Revert" button writes (believed `Reverts owner/repo#N`); to be checked against a real revert PR before the parser relies on it.
-- `claude --version` being on `PATH` inside a hook; if absent, the version field is left empty and the report shows "unknown".

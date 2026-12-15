@@ -17,8 +17,9 @@ A Claude Code hook event or field, a plugin manifest key, a Git AI behaviour or 
 
 Each of these is read back from commits that already exist, so a change makes old and new data stop matching. Treat a change as a versioned decision in PLAN.md:
 
-- The Hash1 algorithm and the component names in `collect_manifest`. Either change alters every harness ID.
-- The trailer keys `Harness-Id`, `Harness-Model`, `Harness-Claude-Code` and the `mixed <start> <now>` form.
+- The Hash1 algorithm, the component names in `collect_manifest`, and `SHARED_PREFIXES`, which decides what the ID covers. Any change alters every harness ID.
+- The trailer keys `Harness-Id`, `Harness-Arm`, `Harness-Model`, `Harness-Claude-Code` and the `mixed <start> <now>` form.
+- `.claude/hindsight/experiment.json` and the salted-hash arm assignment; changing either reassigns running experiments.
 - `HINDSIGHT_SESSION`, which the installed git hooks test for.
 
 ## Guardrails
@@ -26,7 +27,8 @@ Each of these is read back from commits that already exist, so a change makes ol
 - Personal files (`~/.claude/**`, `CLAUDE.local.md`, `settings.local.json`) contribute one combined hash. Their names and contents stay on the machine.
 - The report works per harness version. Queries leave out author fields, so no output can rank a person.
 - Data leaves the machine only through `gh`, as GitHub queries. Hindsight makes no model API calls.
+- `hindsight collect` binds to 127.0.0.1 and stores per-session sums only; `user.*`, `organization.id` and every other attribute are dropped before anything is written.
 
 ## Tests
 
-Tests run offline. GitHub data comes from `tests/fixtures/gh_*.json`, recorded from pallets/click with author trailers stripped. Re-record them with `report.gh_graphql_pages` and strip again. `tests/test_stamp.py` puts a stand-in `claude` on `PATH`, because the real binary reads the developer's own plugins.
+Tests run offline. GitHub data comes from `tests/fixtures/gh_*.json`, recorded from pallets/click with author trailers stripped; re-record with `report.gh_graphql_pages` and strip again. `tests/fixtures/otlp_metrics.jsonl` holds real Claude Code exports with identity attributes removed; strip `user.*`, `organization.id` and `terminal.type` from any new recording. `tests/test_stamp.py` puts a stand-in `claude` on `PATH`, because the real binary reads the developer's own plugins.

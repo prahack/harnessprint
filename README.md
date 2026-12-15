@@ -16,16 +16,20 @@
 </div>
 
 ```console
-$ hindsight show HEAD
-Harness-Id: h_46417d2d1335
-Harness-Model: claude-opus-5-5
+$ git log -1 --format=%B
+feat: add hello
+
+Harness-Id: h_a3caddba6c2d
 Harness-Claude-Code: 2.1.224
 
-h_46417d2d1335
-  h1:stnGXFvNXCLp6Y4XUgHZwi5rFCIeq9eVOaXRBQjy0rk=  personal
-  h1:WYTLblymRn1KS+dDfYDDMyQ68ZM3ZNgouSpnXNwUuiE=  plugin:context7@claude-plugins-official
-  h1:TZ8dGhFavV7p3WlmrTVjXQGbWOAkBfD7TQFF2OYPnw4=  project:instructions:CLAUDE.md
-  h1:aJFOMQx2EVmcr2tZQkDA5cAg4mxDp/jE64OnkL3w2HA=  project:skill:deploy
+$ hindsight show HEAD
+Harness-Id: h_a3caddba6c2d
+Harness-Claude-Code: 2.1.224
+
+h_a3caddba6c2d
+  h1:stnGXFvNXCLp6Y4XUgHZwi5rFCIeq9eVOaXRBQjy0rk=  personal  (local, not in the ID)
+  h1:dMjxtbIystyq6XN04gMOVr6xwQ7r+mdAXynjZzZWhdo=  plugin:user:context7@claude-plugins-official  (local, not in the ID)
+  h1:fugEW1njqp4xbV4HI2dsTdPXULhsKto+Jnu2/00FGlk=  project:instructions:CLAUDE.md
 ```
 
 <details>
@@ -34,14 +38,15 @@ h_46417d2d1335
 1. [About](#about)
 2. [How it works](#how-it-works)
 3. [What gets fingerprinted](#what-gets-fingerprinted)
-4. [Getting started](#getting-started)
+4. [Try it on your project](#try-it-on-your-project)
 5. [Usage](#usage)
-6. [Reading the report](#reading-the-report)
-7. [Privacy](#privacy)
-8. [Limitations](#limitations)
-9. [Development](#development)
-10. [Status and roadmap](#status-and-roadmap)
-11. [Licence](#licence)
+6. [Experiments](#experiments)
+7. [Reading the report](#reading-the-report)
+8. [Privacy](#privacy)
+9. [Limitations](#limitations)
+10. [Development](#development)
+11. [Status and roadmap](#status-and-roadmap)
+12. [Licence](#licence)
 
 </details>
 
@@ -49,13 +54,12 @@ h_46417d2d1335
 
 Teams keep editing their CLAUDE.md, skills, hooks and settings, and nobody can say whether a change made real pull requests better or worse. Existing tools tune a harness offline, count skill usage, or attribute lines to an agent and model. None of them record which harness was loaded when the code was written.
 
-Hindsight fills that gap and nothing more:
+- **Stamp**: each Claude Code session gets a harness ID, a hash of the setup every developer on the project shares. Every commit the session makes carries it as a git trailer.
+- **Experiment**: optionally, sessions are randomly split between two harness variants in the same weeks, so codebase and ticket changes affect both equally.
+- **Report**: PR outcomes from GitHub and session telemetry from Claude Code, per harness version and per arm, with 95% intervals on every difference.
+- **Decide**: keep, revert or extend the change, and let the next report check it.
 
-- **Stamp**: each Claude Code session gets a harness ID, a hash of everything that shapes the agent. Every commit the session makes carries it as a git trailer.
-- **Report**: Hindsight reads the PRs from GitHub, groups them by harness ID and model, and shows how each group fared: merge rate, review rounds, review comments, time to merge, CI failures and reverts.
-- **Decide**: keep, revert or extend the last harness change, then let the next report check it.
-
-It is a Phase 0 probe for one team over two to four weeks. If its numbers never change a harness decision, the project stops there; see [the proposal](docs/PROPOSAL.md).
+It is a Phase 0 probe. If its numbers never change a harness decision, the project stops there; see [the proposal](docs/PROPOSAL.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -70,17 +74,17 @@ sequenceDiagram
     participant State as ~/.local/state/hindsight
     participant Git as git commit
 
-    CC->>HS: SessionStart hook (session_id, model)
-    HS->>HS: hash CLAUDE.md, skills, agents, settings, plugins, personal layer
+    CC->>HS: SessionStart hook (session_id)
+    HS->>HS: hash shared harness, pick experiment arm
     HS->>State: manifests/h_….json and sessions/<id>.json
-    HS-->>CC: export HINDSIGHT_SESSION=<id> via CLAUDE_ENV_FILE
+    HS-->>CC: export HINDSIGHT_SESSION via CLAUDE_ENV_FILE, arm text as additionalContext
     CC->>Git: Bash tool runs git commit (env var inherited)
     Git->>HS: prepare-commit-msg hook
     HS->>HS: recompute harness ID, compare with session start
-    HS->>Git: Harness-Id, Harness-Model, Harness-Claude-Code trailers
+    HS->>Git: Harness-Id, Harness-Arm, Harness-Model, Harness-Claude-Code trailers
 ```
 
-A commit you make in your own terminal has no `HINDSIGHT_SESSION`, so the hook exits at once and the commit stays unstamped. If the harness changed during the session, the commit is stamped `Harness-Id: mixed <start> <now>` and left out of comparisons.
+A commit you make in your own terminal has no `HINDSIGHT_SESSION`, so the hook exits at once and the commit stays unstamped. If the shared harness changed during the session, the commit is stamped `Harness-Id: mixed <start> <now>` and left out of comparisons. A session outside a git repository is skipped.
 
 The ID lives in a commit trailer because trailers travel with the commit through push, rebase, amend and squash-merge text, and GitHub returns them without a local clone. Git notes were rejected: they need push, fetch and rewrite config on every machine, and a GitHub squash merge drops them.
 
@@ -88,14 +92,16 @@ The ID lives in a commit trailer because trailers travel with the commit through
 
 ```mermaid
 flowchart LR
-    GH[(GitHub)] -->|gh api graphql| PRs[PRs since date<br/>with commits and reviews]
+    GH[(GitHub)] -->|gh api graphql| PRs[PRs with commits and reviews]
     GH -->|gh api graphql| Base[Default-branch history]
-    PRs --> Group{Trailers on<br/>PR commits}
-    Group -->|one ID| Rows[Group by harness ID + model]
-    Group -->|none| Unstamped[Counted as unstamped]
-    Group -->|two IDs or mixed| Excluded[Excluded with reason]
-    Base -->|This reverts commit sha| Rows
-    Rows --> Out[hindsight-report.md<br/>hindsight-report.html]
+    OTel[Claude Code OTLP export] -->|hindsight collect| Tel[Per-session sums]
+    PRs --> Group{Trailers}
+    Group -->|one ID| Versions[By harness ID + model]
+    Group -->|Harness-Arm| Arms[By experiment arm]
+    Group -->|none, two IDs, mixed| Out1[Unstamped or excluded]
+    Base -->|This reverts commit sha| Versions
+    Tel --> Sessions[Sessions by harness and arm]
+    Versions & Arms & Sessions --> Report[hindsight-report.md / .html]
 ```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -104,123 +110,177 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    subgraph Project
+    subgraph Shared["Shared: in the harness ID"]
         A[CLAUDE.md and AGENTS.md files]
         B[.claude/rules, commands, output-styles]
         C[.claude/skills/* one per skill]
         D[.claude/agents/*.md one per agent]
         E[.claude/settings.json + .mcp.json]
+        F[Project-scope plugins]
+        X[Experiment arm file]
     end
-    F[Enabled plugins, by folder content]
-    G[Personal layer: one hash only]
-    A & B & C & D & E & F & G --> H[Component hashes, h1:…]
-    H --> I[Harness ID h_ + 12 hex]
-    M[Model and Claude Code version] -.recorded beside, not part of the ID.-> I
+    subgraph Local["Local: manifest only"]
+        G[Personal layer, one hash]
+        U[User and local-scope plugins]
+    end
+    Shared --> I[Harness ID h_ + 12 hex]
+    M[Model, Claude Code version] -.trailers beside the ID.-> I
 ```
 
-- **Component hash** is Go's [`dirhash.Hash1`](https://pkg.go.dev/golang.org/x/mod/sumdb/dirhash#Hash1): SHA-256 over sorted `<sha256>  <path>` lines. Anyone can reproduce it with `sha256sum $(find . -type f | sort) | sha256sum`.
-- **Harness ID** applies the same summary to the component hashes and keeps the first 12 hex characters.
-- **Personal layer** covers `~/.claude/CLAUDE.md`, `~/.claude/{rules,skills,agents,commands,output-styles}`, `CLAUDE.local.md` and `.claude/settings.local.json`. They feed one combined hash, so two developers drifting apart shows up without exposing a file name.
-- **Model** sits outside the ID on purpose: the report starts a new row when the model changes, so a model upgrade is never read as a harness gain.
+- **Component hash** is Go's [`dirhash.Hash1`](https://pkg.go.dev/golang.org/x/mod/sumdb/dirhash#Hash1): SHA-256 over sorted `<sha256>  <path>` lines, reproducible with `sha256sum $(find . -type f | sort) | sha256sum`.
+- **Harness ID** applies the same summary to the shared components and keeps 12 hex characters. Two developers on the same commit of the repo get the same ID.
+- **Personal layer** (`~/.claude/**`, `CLAUDE.local.md`, `.claude/settings.local.json`) and user-scope plugins are hashed into the local manifest only. Putting them in the ID would make every developer's ID unique, so groups would approach individuals and public commits would carry a per-person pseudonym.
+- **Model** sits outside the ID; the report starts a new row when the model changes.
 
-The full rules, with the source behind each one, are in [docs/PLAN.md](docs/PLAN.md).
+Rules and the source behind each are in [docs/PLAN.md](docs/PLAN.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-## Getting started
+## Try it on your project
 
 ### Prerequisites
 
 - **Claude Code** 2.1.224 or later, with `claude` on `PATH`
 - **[uv](https://docs.astral.sh/uv/)**, which runs the hooks and installs Python 3.12
-- **[gh](https://cli.github.com/)**, logged in with access to the repository, for the report
+- **[gh](https://cli.github.com/)**, logged in with access to the project, for the report
 - **git** 2.x
 
-### Install
+### Steps
 
-1. Clone Hindsight:
+1. **Clone Hindsight and build its environment.**
 
    ```sh
    git clone https://github.com/prahack/hindsight.git ~/hindsight
+   uv sync --project ~/hindsight
    ```
 
-2. Start Claude Code in the repository you want to measure, with the plugin loaded:
+2. **Check your PR volume** from inside your project. Divide by four for PRs per week; under about 10 a week, PR comparisons only show large effects, so lean on session telemetry and experiments.
 
    ```sh
-   claude --plugin-dir ~/hindsight
+   gh pr list --state merged --search "merged:>=$(date -v-28d +%F)" --limit 500 --json number --jq length
    ```
 
-   `--plugin-dir` loads the plugin for that session only. A marketplace entry for a permanent install is not published yet.
+3. **Install the plugin for this project only.** `--scope local` writes to your project's `.claude/settings.local.json`, so nothing is committed and other projects are untouched.
 
-3. Install the commit hook once per clone of the measured repository:
+   ```sh
+   claude plugin marketplace add ~/hindsight --scope local
+   claude plugin install hindsight@hindsight --scope local
+   ```
+
+4. **Install the commit hook**, from the clone so the hook keeps a stable Python path.
 
    ```sh
    uv run --project ~/hindsight hindsight install
    ```
 
-   It writes `prepare-commit-msg` into the repository's hooks directory and refuses to overwrite an existing one. If you already have that hook, add `hindsight stamp commit "$1"` to it yourself.
+5. **Turn on session telemetry** (optional, recommended). This adds the OTLP settings to `.claude/settings.local.json`; keep the collector running in a spare terminal while you work.
+
+   ```sh
+   uv run --project ~/hindsight hindsight enable-telemetry
+   uv run --project ~/hindsight hindsight collect
+   ```
+
+6. **Confirm it works.** Start `claude` in the project, ask it to make a small commit, then:
+
+   ```sh
+   uv run --project ~/hindsight hindsight show HEAD
+   ```
+
+   A `Harness-Id` line means the loop works. The first session after install takes about 45 seconds while uv builds the plugin's environment.
+
+7. **Measure.** Write the change you are testing and your prediction in a harness log (one line: date, harness ID, change, expected effect, guardrail). Collect two weeks of baseline, make one change, collect two more, or run an [experiment](#experiments) instead. Then report:
+
+   ```sh
+   uv run --project ~/hindsight hindsight report --since 2026-12-01 --out .hindsight
+   ```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Usage
 
-Commands run from the root of the measured repository. Inside Claude Code you can ask for the `hindsight` skill instead, which runs them and explains the result.
-
 | Command | What it does |
 |---|---|
-| `hindsight show <commit>` | Prints the trailers and the component hashes behind a commit's harness ID |
-| `hindsight report --since YYYY-MM-DD --out DIR` | Writes `hindsight-report.md` and `.html` to `DIR` and prints the Markdown |
+| `hindsight show <commit>` | Trailers and component hashes behind a commit's harness ID |
+| `hindsight report --since YYYY-MM-DD --out DIR` | Writes `hindsight-report.md` and `.html`, prints the Markdown |
 | `hindsight install` | Installs the `prepare-commit-msg` git hook |
-| `hindsight stamp session` / `stamp commit FILE` | Hook entry points; Claude Code and git call these, not you |
+| `hindsight enable-telemetry` | Adds Claude Code's OTLP settings to `.claude/settings.local.json` |
+| `hindsight collect [--port 4318]` | Local OTLP/HTTP JSON receiver for Claude Code metrics |
+| `hindsight stamp session` / `stamp commit FILE` | Hook entry points; Claude Code and git call these |
 
-```sh
-uv run --project ~/hindsight hindsight report --since 2026-12-01 --out .hindsight
-```
+Inside Claude Code, the `hindsight` skill runs these and explains the result.
 
-To see what changed between two harness versions, run `show` on a commit from each and compare the component lines.
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+## Experiments
+
+Before-and-after comparisons mix a harness change with everything else that changed that fortnight. An experiment runs both variants in the same weeks instead.
+
+1. Write the variant as plain facts in a Markdown file, for example `.claude/hindsight/tests-rule.md`:
+
+   ```markdown
+   This repository requires a test for every behaviour change.
+   ```
+
+2. Declare the experiment in `.claude/hindsight/experiment.json`. One arm must be `control`; `null` means nothing is injected.
+
+   ```json
+   {"name": "tests-rule", "arms": {"control": null, "tests-rule": ".claude/hindsight/tests-rule.md"}}
+   ```
+
+3. Commit both files. Each new session is assigned an arm by `sha256("<experiment>:<session_id>") mod arms`, so a resumed session keeps its arm. The treatment arm's text reaches Claude as SessionStart `additionalContext`, and commits carry `Harness-Arm: tests-rule/tests-rule`.
+
+The report then compares each arm with `control`. End the experiment by deleting `experiment.json`, and keep the variant by moving its text into CLAUDE.md.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Reading the report
 
-Each row is one harness version on one model, in order of its first PR. Compare a row only with the row above it, so that codebase and team changes stay small.
+The report has four tables: PRs by harness version, PR comparisons, sessions on this machine, and session comparisons.
 
-| Column | Definition |
+| PR column | Definition |
 |---|---|
-| Merged (95% CI) | Merged PRs out of all, with a [Wilson score interval](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval) |
+| Merged (95% CI) | Merged out of all, with a [Wilson score interval](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval) |
 | Closed / Abandoned / Open | Closed unmerged; open with no update for 14 days; still open |
 | Changes-requested rounds | Reviews with state `CHANGES_REQUESTED`, median and interquartile range |
 | Review comments /100 lines | Review comments × 100 / (additions + deletions) |
 | Hours to merge | `mergedAt − createdAt`, merged PRs only |
 | Failing-CI commits | PR commits whose check rollup is `FAILURE` or `ERROR` |
-| Reverted ≤14d | Merged PRs whose merge commit or a PR commit is named in a `This reverts commit <sha>` message on the default branch within 14 days |
-| Median size, feature/fix/chore | Lines changed, and the conventional-commit type of each PR title |
+| Reverted ≤14d | Named in a `This reverts commit <sha>` message on the default branch within 14 days of merge |
 
-- **Under 20 PRs** the row says "not enough data". Draw no conclusion from it.
-- **Overlapping intervals** mean the data does not separate two versions.
-- **"PRs under half the previous version's size"** flags a version that got easier work.
+| Session column | Source |
+|---|---|
+| Cost USD, Active min, Tokens, Commits | Claude Code's `cost.usage`, `active_time.total`, `token.usage`, `commit.count` per session |
+| Edit rejection share | Rejected / (accepted + rejected) Edit, Write and NotebookEdit decisions, per session |
 
-The report shows ranges and never declares a winner. Treat a difference as a reason to run an offline check, not as proof.
+**Comparisons** give the difference B − A with a 95% interval:
+
+- **Rates** use [Newcombe's hybrid score interval](https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I), in percentage points.
+- **PR means** are [CUPED](https://exp-platform.com/cuped/)-adjusted by PR size, which narrows the interval when bigger PRs drive the metric, with a Welch interval.
+- **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval.
+- **Under 20 per group** the row says "not enough data".
+
+An interval that spans zero means the data does not separate the two. The report never declares a winner; a difference is a reason to look closer or run an offline replay, not proof.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Privacy
 
-- **Personal files** contribute one hash. Their names and contents never leave the machine or appear in a manifest.
-- **No per-person data.** The GitHub queries leave out author fields, so the report cannot rank anyone.
-- **No uploads, no model calls.** The only network traffic is `gh` reading GitHub.
-- Manifests stay in `$XDG_STATE_HOME/hindsight` (default `~/.local/state/hindsight`) on the developer's machine.
+- **Personal files** contribute one local hash. Their names and contents never leave the machine, and they are not in the harness ID.
+- **No per-person data.** GitHub queries leave out author fields. `hindsight collect` drops `user.email`, account IDs, `organization.id` and every other attribute before writing, keeping only per-session sums.
+- **No uploads, no model calls.** Network traffic is `gh` reading GitHub, and Claude Code sending metrics to `127.0.0.1`.
+- **State** stays in `$XDG_STATE_HOME/hindsight` (default `~/.local/state/hindsight`).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Limitations
 
-- **Mid-session model switches** are not recorded. The `PostModelSwitch` hook needs Claude Code 2.1.251, and older versions reject the plugin if it is declared. The model is the one at session start.
+- **Session telemetry is per machine.** The session tables cover sessions stamped and collected on the machine running the report.
+- **Plugin installs are copies.** On Claude Code 2.1.224 `claude plugin install` copies this directory into `~/.claude/plugins/cache`, so changes need `claude plugin install hindsight@hindsight --scope local` again after a version bump.
+- **Model** is recorded only when SessionStart provides it; headless (`-p`) sessions omit it, and mid-session switches need Claude Code 2.1.251.
 - **Stamping cost**: about 3.5 s at session start and 2.5 s per Claude commit, mostly `claude plugin list`.
-- **Search cap**: the report reads at most 1000 PRs per run, the GitHub search limit. PRs with more than 100 commits or reviews are excluded and listed.
-- **Plugin updates** move the plugin's Python path; rerun `hindsight install` after one.
-- **Git Hooks directory**: with `core.hooksPath` set (husky, or this repo's `githooks/`), `install` writes into that directory.
-- **GitHub's Revert button**: its commit message format has not been checked against a real revert PR.
+- **Search cap**: at most 1000 PRs per report; PRs with more than 100 commits or reviews are excluded and listed.
+- **Git hooks directory**: with `core.hooksPath` set, `install` writes into that directory, and refuses if a `prepare-commit-msg` already exists.
+- **Not yet measured**: per-PR code quality change, DORA deployment metrics and code durability. Each is a `TODO` in [docs/PLAN.md](docs/PLAN.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -232,10 +292,10 @@ make hooks   # once per clone: pre-commit gate and commit-msg checks
 make check   # ruff, mypy --strict, pytest, claude plugin validate
 ```
 
-- **Layout**: `src/hindsight/harness.py` hashes, `stamp.py` handles hooks and trailers, `report.py` queries GitHub and computes the table, `cli.py` is the Typer app. The plugin is the repo root: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/hindsight/`.
-- **Tests run offline.** GitHub responses are recorded in `tests/fixtures/`, and a stand-in `claude` replaces the real binary.
-- **Commit subjects** follow `prefix: lowercase summary` with `feat fix docs test refactor build chore`; `githooks/commit-msg` enforces it.
-- **Contracts**: the hash algorithm, component names, trailer keys and `HINDSIGHT_SESSION` are read back from existing commits. Changing one is a versioned decision in [docs/PLAN.md](docs/PLAN.md). Agent-facing rules are in [CLAUDE.md](CLAUDE.md).
+- **Layout**: `harness.py` hashes and assigns arms, `stamp.py` runs the hooks and trailers, `report.py` reads GitHub and builds the PR tables, `stats.py` holds the interval estimators, `telemetry.py` is the OTLP receiver and session tables, `cli.py` is the Typer app. The repo root is the plugin and its own marketplace.
+- **Tests run offline** against recorded GitHub responses and recorded Claude Code OTLP exports in `tests/fixtures/`; a stand-in `claude` replaces the real binary.
+- **Commit subjects** follow `prefix: lowercase summary` with `feat fix docs test refactor build chore`.
+- **Contracts** (hash rules, shared prefixes, trailer keys, experiment format) are read back from existing commits; agent-facing rules are in [CLAUDE.md](CLAUDE.md).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -243,16 +303,19 @@ make check   # ruff, mypy --strict, pytest, claude plugin validate
 
 ```mermaid
 flowchart LR
-    P0[Phase 0<br/>stamp + report<br/>one team, 2 to 4 weeks] --> G{One harness<br/>decision changed?}
-    G -->|no, or under 20 PRs per version| Stop[Stop]
+    P0[Phase 0<br/>stamp, experiment, report<br/>one team, 2 to 4 weeks] --> G{One harness<br/>decision changed?}
+    G -->|no, or under 20 per group| Stop[Stop]
     G -->|yes| Next[Later phases<br/>see proposal]
 ```
 
-- [x] Harness fingerprint and commit trailers
-- [x] PR outcome report, Markdown and HTML
-- [x] Claude Code plugin with SessionStart hook and skill
-- [ ] Marketplace entry for a permanent install
-- [ ] Record model switches once teams run Claude Code 2.1.251+
+- [x] Harness fingerprint, shared ID and commit trailers
+- [x] Randomized experiment arms through SessionStart context
+- [x] PR report with Newcombe and CUPED comparisons
+- [x] Session telemetry through a local OTLP receiver
+- [x] Local marketplace install
+- [ ] Per-PR quality change (complexity, static-analysis warnings)
+- [ ] DORA metrics from GitHub Deployments
+- [ ] Code durability from Git AI
 - [ ] Run the probe on one team and apply the Phase 0 gate
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

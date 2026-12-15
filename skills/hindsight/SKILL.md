@@ -1,25 +1,36 @@
 ---
 name: hindsight
-description: Run the Hindsight report on PR outcomes per Claude Code harness version and explain it, or install its git hook. Use when the user asks whether a CLAUDE.md, skill or settings change helped, asks for the Hindsight report, or wants commits stamped with the harness ID.
+description: Run the Hindsight report on PR outcomes and session telemetry per Claude Code harness version and explain it, set up a harness experiment, or install the commit hook. Use when the user asks whether a CLAUDE.md, skill or settings change helped, wants to A/B test a harness change, or asks for the Hindsight report.
 ---
 
 # Hindsight
 
-Commands run from the repository root:
+Run commands from the measured repository's root. `HS` below is `uv run --project "${CLAUDE_PLUGIN_ROOT}" hindsight`; if the user cloned Hindsight, prefer `uv run --project <clone> hindsight` for `install`, since the hook records that Python path.
 
-- Install the commit hook once per clone: `uv run --project "${CLAUDE_PLUGIN_ROOT}" hindsight install`. Rerun it after the plugin updates, since the hook records the plugin's Python path.
-- Report: `uv run --project "${CLAUDE_PLUGIN_ROOT}" hindsight report --since <YYYY-MM-DD> --out .hindsight`.
-- One commit's harness: `uv run --project "${CLAUDE_PLUGIN_ROOT}" hindsight show <commit>`.
+- Commit hook, once per clone: `HS install`.
+- Session telemetry: `HS enable-telemetry`, then the user keeps `HS collect` running in a terminal. New sessions export to it.
+- Report: `HS report --since <YYYY-MM-DD> --out .hindsight`.
+- One commit's harness: `HS show <commit>`.
+
+## Setting up an experiment
+
+Write the variant as factual statements ("This repository requires a test for every behaviour change.") in `.claude/hindsight/<arm>.md`, then `.claude/hindsight/experiment.json`:
+
+```json
+{"name": "<experiment>", "arms": {"control": null, "<arm>": ".claude/hindsight/<arm>.md"}}
+```
+
+One arm must be `control`. Commit both files. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.
 
 ## Explaining the report
 
-Each row is one harness version on one model, in order of its first PR. Compare a row only with the row above it.
+Four tables: PRs by harness version, PR comparisons, sessions on this machine, session comparisons.
 
-- Under 20 PRs the row says "not enough data". Say that no conclusion can be drawn, whatever the numbers look like.
-- A rate shows a Wilson 95% interval. Where two adjacent rows' intervals overlap, say the data does not separate them.
-- Medians show the interquartile range. Name a difference only when the ranges barely overlap and both rows have 20 or more PRs.
-- "PRs under half the previous version's size" means the version got easier work; any gain may come from that.
-- A model change starts a new row. Do not credit a model change to the harness.
-- To see what changed between two versions, run `hindsight show` on a commit from each and compare the component hashes.
+- A version row is one harness on one model, in order of first PR. Compare it only with the row above.
+- A comparison gives B − A with a 95% interval. An interval spanning zero means the data does not separate them; say so plainly.
+- "not enough data" means fewer than 20 per group. Draw no conclusion from those numbers.
+- Experiment rows ("<experiment>: control → <arm>") ran in the same weeks, so they are stronger evidence than version-to-version rows.
+- "PRs under half the previous version's size" means easier work; any gain may come from that.
+- Session tables cover only this machine.
 
-Never describe results per person; the report holds none.
+Describe results per harness, never per person; the report holds no per-person data.
