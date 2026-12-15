@@ -1,0 +1,5 @@
+{
+  "name": "hindsight",
+  "version": "0.1.0",
+  "description": "Stamps each Claude Code session with a harness ID and reports PR outcomes per harness version"
+}
