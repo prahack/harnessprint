@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the project gate before every commit.
+exec make check

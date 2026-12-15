@@ -1,0 +1,16 @@
+#!/bin/sh
+# Enforces `prefix: summary` subjects and rejects AI attribution lines.
+subject=$(head -n1 "$1")
+case "$subject" in
+  Merge\ *|Revert\ *) ;;
+  *)
+    echo "$subject" | grep -Eq '^(feat|fix|docs|test|refactor|build|chore)(\+(feat|fix|docs|test|refactor|build|chore))*: [a-z]' || {
+      echo "commit-msg: subject must be 'prefix: lowercase summary', prefix one of feat fix docs test refactor build chore (or a+b)" >&2
+      exit 1
+    }
+    ;;
+esac
+if grep -Eiq '^(co-authored-by:.*(claude|anthropic)|claude-session:)|generated with \[?claude' "$1"; then
+  echo "commit-msg: attribution to Claude is not allowed in this repository" >&2
+  exit 1
+fi
