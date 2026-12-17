@@ -137,11 +137,10 @@ def load_experiment(project: Path) -> Experiment | None:
     return experiment
 
 
-def assign_arm(experiment: Experiment, session_id: str) -> Arm:
-    """Salted SHA-256 bucketing: same session, same arm; experiments assign independently."""
+def assign_arm(experiment: Experiment, session_id: str) -> str:
+    """Arm name by salted SHA-256 bucketing: same session, same arm; experiments assign independently."""
     arms = sorted(experiment.arms)
-    bucket = int(hashlib.sha256(f"{experiment.name}:{session_id}".encode()).hexdigest(), 16) % len(arms)
-    return Arm(experiment=experiment.name, name=arms[bucket], path=experiment.arms[arms[bucket]])
+    return arms[int(hashlib.sha256(f"{experiment.name}:{session_id}".encode()).hexdigest(), 16) % len(arms)]
 
 
 def shared_components(components: dict[str, str]) -> dict[str, str]:

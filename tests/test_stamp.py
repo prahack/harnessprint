@@ -118,19 +118,74 @@ def test_personal_edit_keeps_the_shared_harness_id(repo: Path, env: dict[str, st
     assert session_state(env, "before")["harness_id"] == session_state(env, "after")["harness_id"]
 
 
-def test_experiment_injects_the_treatment_arm_and_stamps_it(repo: Path, env: dict[str, str]) -> None:
+def declare_experiment(repo: Path, name: str) -> None:
     arms = repo / ".claude" / "hindsight"
-    arms.mkdir(parents=True)
+    arms.mkdir(parents=True, exist_ok=True)
     (arms / "strict.md").write_text("This repository requires a test with every change.\n")
     (arms / "experiment.json").write_text(
-        json.dumps({"name": "tests-rule", "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}})
+        json.dumps({"name": name, "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}})
     )
+
+
+def arm_name(env: dict[str, str], session_id: str) -> str:
+    arm = session_state(env, session_id)["arm"]
+    assert isinstance(arm, dict)
+    return str(arm["name"])
+
+
+def arms_of_new_sessions(repo: Path, env: dict[str, str], prefix: str) -> set[str]:
+    sessions = [f"{prefix}{i}" for i in range(12)]
+    for sid in sessions:
+        start_session(repo, env, sid)
+    return {arm_name(env, sid) for sid in sessions}
+
+
+@pytest.fixture
+def cloned(repo: Path, env: dict[str, str]) -> Path:
+    """A clone running the experiment, on a feature branch whose only commit carries the control arm."""
+    declare_experiment(repo, "tests-rule")
+    run(["git", "add", "."], repo, env)
+    run(["git", "commit", "-qm", "declare experiment"], repo, env)
+    clone = repo.parent / "clone"
+    run(["git", "clone", "-q", str(repo), str(clone)], repo.parent, env)
+    run(["git", "switch", "-qc", "feature"], clone, env)
+    run(["git", "commit", "--allow-empty", "-qm", "work\n\nHarness-Arm: tests-rule/control"], clone, env)
+    return clone
+
+
+def test_new_sessions_inherit_the_arm_already_on_the_branch(cloned: Path, env: dict[str, str]) -> None:
+    run(["git", "commit", "--allow-empty", "-qm", "later\n\nHarness-Arm: tests-rule/strict"], cloned, env)
+    assert arms_of_new_sessions(cloned, env, "feature") == {"control"}
+    run(["git", "switch", "-qc", "other", "origin/HEAD"], cloned, env)
+    assert arms_of_new_sessions(cloned, env, "other") == {"control", "strict"}
+
+
+def test_branch_arm_from_another_experiment_is_not_inherited(cloned: Path, env: dict[str, str]) -> None:
+    declare_experiment(cloned, "next-rule")
+    assert arms_of_new_sessions(cloned, env, "next") == {"control", "strict"}
+
+
+def test_resumed_session_keeps_its_arm_on_a_branch_with_another(cloned: Path, env: dict[str, str]) -> None:
+    run(["git", "switch", "-qc", "other", "origin/HEAD"], cloned, env)
+    arms_of_new_sessions(cloned, env, "s")
+    strict = next(f"s{i}" for i in range(12) if arm_name(env, f"s{i}") == "strict")
+    run(["git", "switch", "-q", "feature"], cloned, env)
+    start_session(cloned, env, strict)
+    assert arm_name(env, strict) == "strict"
+
+
+def test_experiment_without_origin_head_names_the_fix(cloned: Path, env: dict[str, str]) -> None:
+    run(["git", "remote", "set-head", "origin", "--delete"], cloned, env)
+    with pytest.raises(AssertionError, match="git remote set-head origin --auto"):
+        start_session(cloned, env, "s")
+
+
+def test_experiment_injects_the_treatment_arm_and_stamps_it(repo: Path, env: dict[str, str]) -> None:
+    declare_experiment(repo, "tests-rule")
     outputs = {sid: start_session(repo, env, sid) for sid in (f"s{i}" for i in range(12))}
     by_arm: dict[str, list[str]] = {}
     for sid in outputs:
-        arm = session_state(env, sid)["arm"]
-        assert isinstance(arm, dict)
-        by_arm.setdefault(str(arm["name"]), []).append(sid)
+        by_arm.setdefault(arm_name(env, sid), []).append(sid)
     assert set(by_arm) == {"control", "strict"}
     strict, control = by_arm["strict"][0], by_arm["control"][0]
     assert json.loads(outputs[strict])["hookSpecificOutput"]["additionalContext"].startswith("This repository")

@@ -10,6 +10,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from hindsight.harness import (
     Arm,
+    Experiment,
     HarnessError,
     assign_arm,
     claude_code_version,
@@ -92,6 +93,32 @@ def repo_root(path: Path) -> Path | None:
     raise HarnessError(f"git rev-parse --show-toplevel in {path} exited {result.returncode}: {result.stderr.strip()}")
 
 
+def branch_arm(project: Path, experiment: Experiment) -> str | None:
+    """The arm on the oldest stamped commit that origin's default branch lacks; None without one or without origin."""
+    if "origin" not in git(project, "remote").split():
+        return None
+    if not git(project, "for-each-ref", "refs/remotes/origin/HEAD"):
+        raise HarnessError(
+            f"experiment {experiment.name!r} in {project}: origin/HEAD is not set, so the branch's commits are "
+            "unknown; run `git remote set-head origin --auto`"
+        )
+    log = git(project, "log", "--reverse", f"--format=%(trailers:key={TRAILER_ARM},valueonly)", "origin/HEAD..HEAD")
+    names = {f"{experiment.name}/{name}": name for name in experiment.arms}
+    return next((names[line] for line in log.splitlines() if line in names), None)
+
+
+def choose_arm(state: Path, project: Path, experiment: Experiment, session_id: str) -> Arm:
+    """This session's earlier arm, else its branch's arm, else a hash of the session ID."""
+    name: str | None = None
+    # SessionStart reruns on resume and compaction, when the first arm's text is already in context.
+    if session_path(state, session_id).is_file():
+        earlier = load_session(state, session_id).arm
+        if earlier and earlier.experiment == experiment.name and earlier.name in experiment.arms:
+            name = earlier.name
+    name = name or branch_arm(project, experiment) or assign_arm(experiment, session_id)
+    return Arm(experiment=experiment.name, name=name, path=experiment.arms[name])
+
+
 def stamp_session(
     state: Path, hook_input: SessionStartInput, project_dir: Path, home: Path, env_file: Path
 ) -> Session | None:
@@ -103,7 +130,7 @@ def stamp_session(
     if project is None:
         return None
     experiment = load_experiment(project)
-    arm = assign_arm(experiment, hook_input.session_id) if experiment else None
+    arm = choose_arm(state, project, experiment, hook_input.session_id) if experiment else None
     session = Session(
         harness_id=current_harness(state, project, home, arm),
         project=str(project),
