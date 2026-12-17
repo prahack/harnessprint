@@ -227,7 +227,9 @@ Before-and-after comparisons mix a harness change with everything else that chan
    {"name": "tests-rule", "arms": {"control": null, "tests-rule": ".claude/hindsight/tests-rule.md"}}
    ```
 
-3. Commit both files. Each new session is assigned an arm by `sha256("<experiment>:<session_id>") mod arms`, so a resumed session keeps its arm. The treatment arm's text reaches Claude as SessionStart `additionalContext`, and commits carry `Harness-Arm: tests-rule/tests-rule`.
+3. Commit both files. The first session on a branch is assigned an arm by `sha256("<experiment>:<session_id>") mod arms`. Later sessions inherit the arm from the branch's commits, and a resumed session keeps its own, so a PR built over several sessions stays in one arm. The treatment arm's text reaches Claude as SessionStart `additionalContext`, and commits carry `Harness-Arm: tests-rule/tests-rule`.
+
+4. Check out the PR's branch before starting Claude on existing work. The arm is fixed at session start, so a session started on `main` that then switches to a branch can carry the other arm, and the report excludes that PR as mixed.
 
 The report then compares each arm with `control`. End the experiment by deleting `experiment.json`, and keep the variant by moving its text into CLAUDE.md.
 
@@ -255,8 +257,9 @@ The report has four tables: PRs by harness version, PR comparisons, sessions on 
 **Comparisons** give the difference B − A with a 95% interval:
 
 - **Rates** use [Newcombe's hybrid score interval](https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I), in percentage points.
-- **PR means** are [CUPED](https://exp-platform.com/cuped/)-adjusted by PR size, which narrows the interval when bigger PRs drive the metric, with a Welch interval.
-- **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval.
+- **PR means** use a Welch interval and are not adjusted for PR size, because a harness can change PR size and an adjustment would hide that effect.
+- **Lines changed** shows whether PR size moved. Read it with review comments /100 lines, which divides by size.
+- **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval. Sessions on one branch share an arm, so these intervals run somewhat narrow; judge an experiment on its PR rows.
 - **Under 20 per group** the row says "not enough data".
 
 An interval that spans zero means the data does not separate the two. The report never declares a winner; a difference is a reason to look closer or run an offline replay, not proof.
@@ -278,6 +281,7 @@ An interval that spans zero means the data does not separate the two. The report
 - **Plugin installs are copies.** On Claude Code 2.1.224 `claude plugin install` copies this directory into `~/.claude/plugins/cache`, so changes need `claude plugin install hindsight@hindsight --scope local` again after a version bump.
 - **Model** is recorded only when SessionStart provides it; headless (`-p`) sessions omit it, and mid-session switches need Claude Code 2.1.251.
 - **Stamping cost**: about 3.5 s at session start and 2.5 s per Claude commit, mostly `claude plugin list`.
+- **Experiments need `origin/HEAD`.** With an `origin` remote and no `origin/HEAD`, session start fails and names the fix: `git remote set-head origin --auto`.
 - **Search cap**: at most 1000 PRs per report; PRs with more than 100 commits or reviews are excluded and listed.
 - **Git hooks directory**: with `core.hooksPath` set, `install` writes into that directory, and refuses if a `prepare-commit-msg` already exists.
 - **Not yet measured**: per-PR code quality change, DORA deployment metrics and code durability. Each is a `TODO` in [docs/PLAN.md](docs/PLAN.md).
@@ -310,7 +314,7 @@ flowchart LR
 
 - [x] Harness fingerprint, shared ID and commit trailers
 - [x] Randomized experiment arms through SessionStart context
-- [x] PR report with Newcombe and CUPED comparisons
+- [x] PR report with Newcombe and Welch comparisons
 - [x] Session telemetry through a local OTLP receiver
 - [x] Local marketplace install
 - [ ] Per-PR quality change (complexity, static-analysis warnings)

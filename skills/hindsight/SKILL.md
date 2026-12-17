@@ -20,7 +20,7 @@ Write the variant as factual statements ("This repository requires a test for ev
 {"name": "<experiment>", "arms": {"control": null, "<arm>": ".claude/hindsight/<arm>.md"}}
 ```
 
-One arm must be `control`. Commit both files. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.
+One arm must be `control`. Commit both files. A branch keeps the arm of its first stamped commit, so tell the user to check out the PR's branch before starting Claude on existing work. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.
 
 ## Explaining the report
 
@@ -30,6 +30,7 @@ Four tables: PRs by harness version, PR comparisons, sessions on this machine, s
 - A comparison gives B − A with a 95% interval. An interval spanning zero means the data does not separate them; say so plainly.
 - "not enough data" means fewer than 20 per group. Draw no conclusion from those numbers.
 - Experiment rows ("<experiment>: control → <arm>") ran in the same weeks, so they are stronger evidence than version-to-version rows.
+- Means are not adjusted for PR size. Report the "Lines changed" row beside them: if it moved, part of any other difference may come from PR size.
 - "PRs under half the previous version's size" means easier work; any gain may come from that.
 - Session tables cover only this machine.
 
