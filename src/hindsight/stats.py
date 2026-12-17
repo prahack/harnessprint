@@ -1,4 +1,4 @@
-"""Interval estimates: Wilson for a rate, Newcombe for a difference of rates, CUPED for a difference of means."""
+"""Interval estimates: Wilson for a rate, Newcombe for a difference of rates, Welch for a difference of means."""
 
 import statistics
 
@@ -23,16 +23,10 @@ def newcombe(k1: int, n1: int, k2: int, n2: int) -> tuple[float, float, float]:
     return d, d - ((p2 - l2) ** 2 + (u1 - p1) ** 2) ** 0.5, d + ((u2 - p2) ** 2 + (p1 - l1) ** 2) ** 0.5
 
 
-def cuped_difference(y1: list[float], x1: list[float], y2: list[float], x2: list[float]) -> tuple[float, float, float]:
-    """mean(y2) - mean(y1) after CUPED adjustment by covariate x, with a Welch normal 95% interval."""
-    xs, ys = x1 + x2, y1 + y2
-    var_x = statistics.variance(xs)
-    theta = statistics.covariance(xs, ys) / var_x if var_x > 0 else 0.0
-    x_mean = statistics.fmean(xs)
-    adj1 = [y - theta * (x - x_mean) for y, x in zip(y1, x1, strict=True)]
-    adj2 = [y - theta * (x - x_mean) for y, x in zip(y2, x2, strict=True)]
-    d = statistics.fmean(adj2) - statistics.fmean(adj1)
-    se = (statistics.variance(adj1) / len(adj1) + statistics.variance(adj2) / len(adj2)) ** 0.5
+def welch_difference(y1: list[float], y2: list[float]) -> tuple[float, float, float]:
+    """mean(y2) - mean(y1) with an unequal-variance normal 95% interval."""
+    d = statistics.fmean(y2) - statistics.fmean(y1)
+    se = (statistics.variance(y1) / len(y1) + statistics.variance(y2) / len(y2)) ** 0.5
     return d, d - Z_95 * se, d + Z_95 * se
 
 

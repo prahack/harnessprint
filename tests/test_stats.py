@@ -1,6 +1,4 @@
-import statistics
-
-from hindsight.stats import cuped_difference, newcombe, wilson
+from hindsight.stats import newcombe, welch_difference, wilson
 
 
 def test_wilson_matches_published_value() -> None:
@@ -14,11 +12,7 @@ def test_newcombe_matches_published_example() -> None:
     assert (round(d, 4), round(low, 4), round(high, 4)) == (0.2, 0.0524, 0.3339)
 
 
-def test_cuped_narrows_the_interval_when_the_covariate_predicts_the_outcome() -> None:
-    x1, x2 = [float(i) for i in range(30)], [float(i) for i in range(30)]
-    y1 = [2 * x for x in x1]
-    y2 = [2 * x + 1 for x in x2]
-    d, low, high = cuped_difference(y1, x1, y2, x2)
-    plain = 1.96 * (statistics.variance(y1) / 30 + statistics.variance(y2) / 30) ** 0.5
-    assert round(d, 6) == 1.0
-    assert high - low < plain / 100
+def test_welch_matches_hand_calculation() -> None:
+    # Means 3 and 6, variances 2.5 and 10, so se = sqrt(2.5/5 + 10/5) = 1.5811.
+    d, low, high = welch_difference([1, 2, 3, 4, 5], [2, 4, 6, 8, 10])
+    assert (d, round(low, 3), round(high, 3)) == (3, -0.099, 6.099)

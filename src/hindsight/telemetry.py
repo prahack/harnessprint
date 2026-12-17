@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 
 from hindsight.report import Table
 from hindsight.stamp import Session
-from hindsight.stats import MIN_GROUP, cuped_difference, interval, median_iqr
+from hindsight.stats import MIN_GROUP, interval, median_iqr, welch_difference
 
 DELTA = 1
 METRICS_PATH = "/v1/metrics"
@@ -246,19 +246,13 @@ def session_comparison(label: str, a: list[SessionTelemetry], b: list[SessionTel
         ("Cost USD", [t.cost_usd for t in a], [t.cost_usd for t in b]),
         ("Active minutes", [t.active_seconds / 60 for t in a], [t.active_seconds / 60 for t in b]),
     ):
-        rows.append(
-            [
-                label,
-                name,
-                interval(*cuped_difference(ya, [0.0] * len(ya), yb, [0.0] * len(yb)), ""),
-                f"{len(a)} / {len(b)}",
-            ]
-        )
+        rows.append([label, name, interval(*welch_difference(ya, yb), ""), f"{len(a)} / {len(b)}"])
     ra = [s for s in map(rejection_share, a) if s is not None]
     rb = [s for s in map(rejection_share, b) if s is not None]
     if len(ra) >= 2 and len(rb) >= 2:
-        d = cuped_difference(ra, [0.0] * len(ra), rb, [0.0] * len(rb))
-        rows.append([label, "Edit rejection share", interval(*d, "pp"), f"{len(ra)} / {len(rb)}"])
+        rows.append(
+            [label, "Edit rejection share", interval(*welch_difference(ra, rb), "pp"), f"{len(ra)} / {len(rb)}"]
+        )
     return rows
 
 

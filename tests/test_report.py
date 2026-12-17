@@ -55,6 +55,7 @@ def test_identical_arms_compare_to_zero_with_interval_spanning_it() -> None:
     rows = [r for r in report.comparison_rows(grouping, recorded_history()) if r[0].startswith("rule:")]
     assert [r[1] for r in rows] == [
         "Merged",
+        "Lines changed",
         "Changes-requested rounds",
         "Review comments /100 lines",
         "Hours to merge",

@@ -2,7 +2,6 @@
 
 import html
 import itertools
-import math
 import re
 import statistics
 import subprocess
@@ -13,7 +12,7 @@ from datetime import datetime, timedelta
 from pydantic import BaseModel, TypeAdapter
 
 from hindsight.stamp import TRAILER_ARM, TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
-from hindsight.stats import MIN_GROUP, cuped_difference, interval, median_iqr, newcombe, rate
+from hindsight.stats import MIN_GROUP, interval, median_iqr, newcombe, rate, welch_difference
 
 ABANDONED_AFTER = timedelta(days=14)
 REVERT_WINDOW = timedelta(days=14)
@@ -347,17 +346,10 @@ def group_row(group: Group, previous: Group | None, base: list[BaseCommit], now:
 def mean_difference(
     label: str, name: str, metric: Callable[[PullRequest], float], a: list[PullRequest], b: list[PullRequest]
 ) -> list[str]:
-    """CUPED-adjusted by log(1 + lines changed), the per-PR covariate least tied to the harness."""
     counts = f"{len(a)} / {len(b)}"
     if len(a) < 2 or len(b) < 2:
         return [label, name, "n/a", counts]
-    d, low, high = cuped_difference(
-        [metric(p) for p in a],
-        [math.log1p(size(p)) for p in a],
-        [metric(p) for p in b],
-        [math.log1p(size(p)) for p in b],
-    )
-    return [label, name, interval(d, low, high, ""), counts]
+    return [label, name, interval(*welch_difference([metric(p) for p in a], [metric(p) for p in b]), ""), counts]
 
 
 def rate_difference(label: str, name: str, k_a: int, n_a: int, k_b: int, n_b: int) -> list[str]:
@@ -372,6 +364,7 @@ def compare_prs(label: str, a: list[PullRequest], b: list[PullRequest], base: li
     merged_a, merged_b = [p for p in a if p.mergedAt], [p for p in b if p.mergedAt]
     return [
         rate_difference(label, "Merged", len(merged_a), len(a), len(merged_b), len(b)),
+        mean_difference(label, "Lines changed", size, a, b),
         mean_difference(label, "Changes-requested rounds", rounds, a, b),
         mean_difference(label, "Review comments /100 lines", comments_per_100, a, b),
         mean_difference(label, "Hours to merge", hours_to_merge, merged_a, merged_b),
@@ -417,7 +410,8 @@ def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime) -> list
         Table(
             "PR comparisons",
             "Adjacent versions on the same model, and each experiment arm against its control. Rates use "
-            "Newcombe's interval in percentage points; means are CUPED-adjusted by PR size with a Welch interval. "
+            "Newcombe's interval in percentage points; means use a Welch interval and are not adjusted for PR size, "
+            "because a harness can change PR size; Lines changed shows whether it did. "
             "An interval that spans zero means the data does not separate the two.",
             COMPARISON_COLUMNS,
             comparison_rows(grouping, base),
