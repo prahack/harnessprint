@@ -2,6 +2,7 @@
 
 import html
 import itertools
+import math
 import re
 import statistics
 import subprocess
@@ -343,13 +344,27 @@ def group_row(group: Group, previous: Group | None, base: list[BaseCommit], now:
     ]
 
 
+def log_size(pr: PullRequest) -> float:
+    return math.log(max(1, size(pr)))
+
+
+def log_hours(pr: PullRequest) -> float:
+    return math.log(max(1 / 3600, hours_to_merge(pr)))
+
+
 def mean_difference(
-    label: str, name: str, metric: Callable[[PullRequest], float], a: list[PullRequest], b: list[PullRequest]
+    label: str,
+    name: str,
+    metric: Callable[[PullRequest], float],
+    a: list[PullRequest],
+    b: list[PullRequest],
+    unit: str,
 ) -> list[str]:
+    """Welch interval on the metric; with unit "ratio" the metric is a log and the row shows B / A."""
     counts = f"{len(a)} / {len(b)}"
     if len(a) < 2 or len(b) < 2:
         return [label, name, "n/a", counts]
-    return [label, name, interval(*welch_difference([metric(p) for p in a], [metric(p) for p in b]), ""), counts]
+    return [label, name, interval(*welch_difference([metric(p) for p in a], [metric(p) for p in b]), unit), counts]
 
 
 def rate_difference(label: str, name: str, k_a: int, n_a: int, k_b: int, n_b: int) -> list[str]:
@@ -364,11 +379,11 @@ def compare_prs(label: str, a: list[PullRequest], b: list[PullRequest], base: li
     merged_a, merged_b = [p for p in a if p.mergedAt], [p for p in b if p.mergedAt]
     return [
         rate_difference(label, "Merged", len(merged_a), len(a), len(merged_b), len(b)),
-        mean_difference(label, "Lines changed", size, a, b),
-        mean_difference(label, "Changes-requested rounds", rounds, a, b),
-        mean_difference(label, "Review comments /100 lines", comments_per_100, a, b),
-        mean_difference(label, "Hours to merge", hours_to_merge, merged_a, merged_b),
-        mean_difference(label, "Failing-CI commits", failing_ci, a, b),
+        mean_difference(label, "Lines changed", log_size, a, b, "ratio"),
+        mean_difference(label, "Changes-requested rounds", rounds, a, b, ""),
+        mean_difference(label, "Review comments /100 lines", comments_per_100, a, b, ""),
+        mean_difference(label, "Hours to merge", log_hours, merged_a, merged_b, "ratio"),
+        mean_difference(label, "Failing-CI commits", failing_ci, a, b, ""),
         rate_difference(
             label,
             "Reverted ≤14d",
@@ -410,9 +425,10 @@ def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime) -> list
         Table(
             "PR comparisons",
             "Adjacent versions on the same model, and each experiment arm against its control. Rates use "
-            "Newcombe's interval in percentage points; means use a Welch interval and are not adjusted for PR size, "
-            "because a harness can change PR size; Lines changed shows whether it did. "
-            "An interval that spans zero means the data does not separate the two.",
+            "Newcombe's interval in percentage points; counts use a Welch interval on the mean. Lines changed and "
+            "hours to merge are skewed, so they show B / A as a ratio of geometric means (×0.50 is half). Nothing is "
+            "adjusted for PR size, because a harness can change PR size; Lines changed shows whether it did. "
+            "An interval that spans zero, or ×1.00 for a ratio, means the data does not separate the two.",
             COMPARISON_COLUMNS,
             comparison_rows(grouping, base),
         ),

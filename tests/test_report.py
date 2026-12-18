@@ -63,7 +63,7 @@ def test_identical_arms_compare_to_zero_with_interval_spanning_it() -> None:
         "Reverted ≤14d",
     ]
     assert all(r[0] == "rule: control → strict" and r[3] == "30 / 30" for r in rows)
-    assert rows[1][2].startswith("+0.00 (") and rows[0][2].startswith("+0.0 pp (")
+    assert rows[0][2].startswith("+0.0 pp (") and rows[1][2].startswith("×1.00 (") and rows[2][2].startswith("+0.00 (")
 
 
 def test_revert_within_window_is_counted() -> None:

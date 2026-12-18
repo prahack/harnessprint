@@ -1,5 +1,6 @@
 """Interval estimates: Wilson for a rate, Newcombe for a difference of rates, Welch for a difference of means."""
 
+import math
 import statistics
 
 MIN_GROUP = 20
@@ -49,4 +50,6 @@ def rate(k: int, n: int) -> str:
 def interval(d: float, low: float, high: float, unit: str) -> str:
     if unit == "pp":
         return f"{d * 100:+.1f} pp ({low * 100:+.1f} to {high * 100:+.1f})"
+    if unit == "ratio":
+        return f"×{math.exp(d):.2f} (×{math.exp(low):.2f} to ×{math.exp(high):.2f})"
     return f"{d:+.2f} ({low:+.2f} to {high:+.2f})"
