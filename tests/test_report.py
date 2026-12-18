@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from hindsight import report
+from hindsight.harness import PRIMARY_METRICS, Experiment
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = datetime(2026, 12, 15, tzinfo=UTC)
@@ -42,7 +43,7 @@ def test_report_groups_by_harness_and_flags_small_samples() -> None:
     assert [e.number for e in grouping.excluded] == [3920]
     assert grouping.unstamped == 1
 
-    versions, comparisons = report.pr_tables(grouping, recorded_history(), NOW)
+    versions, comparisons = report.pr_tables(grouping, recorded_history(), NOW, None)
     assert all("not enough data" in r[-1] for r in versions.rows)
     assert comparisons.rows == [["h_aaaaaaaaaaaa → h_bbbbbbbbbbbb", "all", "not enough data (n<20 per group)", "6 / 7"]]
     markdown = report.render_markdown("t", [versions, comparisons])
@@ -52,16 +53,22 @@ def test_report_groups_by_harness_and_flags_small_samples() -> None:
 def test_identical_arms_compare_to_zero_with_interval_spanning_it() -> None:
     prs = report.parse_prs((FIXTURES / "gh_prs.json").read_text())
     grouping = report.group_prs(armed_copies(prs, "control", 10_000) + armed_copies(prs, "strict", 20_000))
-    rows = [r for r in report.comparison_rows(grouping, recorded_history()) if r[0].startswith("rule:")]
+    experiment = Experiment(name="rule", primary="Hours to merge", arms={"control": None, "strict": "s.md"})
+    rows = [r for r in report.comparison_rows(grouping, recorded_history(), experiment) if r[0].startswith("rule:")]
     assert [r[1] for r in rows] == [
         "Merged",
         "Lines changed",
         "Changes-requested rounds",
         "Review comments /100 lines",
-        "Hours to merge",
+        "Hours to merge (primary)",
         "Failing-CI commits",
         "Reverted ≤14d",
     ]
+    assert {r[1].removesuffix(" (primary)") for r in rows} | {
+        "Cost USD",
+        "Active minutes",
+        "Edit rejection share",
+    } == set(PRIMARY_METRICS)
     assert all(r[0] == "rule: control → strict" and r[3] == "30 / 30" for r in rows)
     assert rows[0][2].startswith("+0.0 pp (") and rows[1][2].startswith("×1.00 (") and rows[2][2].startswith("+0.00 (")
 

@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import math
 import sys
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -9,7 +10,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from hindsight.report import Table
+from hindsight.harness import Experiment
+from hindsight.report import EXPLORATORY_NOTE, Table, mark_primary
 from hindsight.stamp import Session
 from hindsight.stats import MIN_GROUP, interval, median_iqr, welch_difference
 
@@ -242,11 +244,17 @@ def session_comparison(label: str, a: list[SessionTelemetry], b: list[SessionTel
     if len(a) < MIN_GROUP or len(b) < MIN_GROUP:
         return [[label, "all", f"not enough data (n<{MIN_GROUP} sessions with telemetry)", f"{len(a)} / {len(b)}"]]
     rows = []
+    # Skewed like PR hours, so compared as ratios. shortcut: zero is floored at $0.001 and 1 s, which a session
+    # with telemetry rarely reaches; revisit if zero-cost sessions show up in real data.
     for name, ya, yb in (
-        ("Cost USD", [t.cost_usd for t in a], [t.cost_usd for t in b]),
-        ("Active minutes", [t.active_seconds / 60 for t in a], [t.active_seconds / 60 for t in b]),
+        ("Cost USD", [math.log(max(t.cost_usd, 0.001)) for t in a], [math.log(max(t.cost_usd, 0.001)) for t in b]),
+        (
+            "Active minutes",
+            [math.log(max(t.active_seconds, 1)) for t in a],
+            [math.log(max(t.active_seconds, 1)) for t in b],
+        ),
     ):
-        rows.append([label, name, interval(*welch_difference(ya, yb), ""), f"{len(a)} / {len(b)}"])
+        rows.append([label, name, interval(*welch_difference(ya, yb), "ratio"), f"{len(a)} / {len(b)}"])
     ra = [s for s in map(rejection_share, a) if s is not None]
     rb = [s for s in map(rejection_share, b) if s is not None]
     if len(ra) >= 2 and len(rb) >= 2:
@@ -256,7 +264,7 @@ def session_comparison(label: str, a: list[SessionTelemetry], b: list[SessionTel
     return rows
 
 
-def session_tables(state: Path, project: Path, since: datetime) -> list[Table]:
+def session_tables(state: Path, project: Path, since: datetime, experiment: Experiment | None) -> list[Table]:
     """Per-harness session telemetry on this machine, plus adjacent-version and arm comparisons."""
     groups: dict[str, list[SessionTelemetry | None]] = {}
     arms: dict[str, list[SessionTelemetry]] = {}
@@ -288,10 +296,10 @@ def session_tables(state: Path, project: Path, since: datetime) -> list[Table]:
     for a, b in itertools.pairwise(hids):
         comparisons += session_comparison(f"{a} → {b}", with_data[a], with_data[b])
     for arm, arm_sessions in sorted(arms.items()):
-        experiment, _, name = arm.partition("/")
-        control = arms.get(f"{experiment}/control")
+        arm_experiment, _, name = arm.partition("/")
+        control = arms.get(f"{arm_experiment}/control")
         if name != "control" and control is not None:
-            comparisons += session_comparison(f"{experiment}: control → {name}", control, arm_sessions)
+            comparisons += session_comparison(f"{arm_experiment}: control → {name}", control, arm_sessions)
     return [
         Table(
             "Sessions on this machine",
@@ -301,8 +309,10 @@ def session_tables(state: Path, project: Path, since: datetime) -> list[Table]:
         ),
         Table(
             "Session comparisons",
-            "Welch 95% interval on per-session means. An interval that spans zero means no separation.",
+            "Welch 95% interval on per-session values. Cost and active minutes are skewed, so they show B / A as a "
+            "ratio of geometric means. An interval that spans zero, or ×1.00 for a ratio, means no separation. "
+            + EXPLORATORY_NOTE,
             ["Comparison", "Metric", "Difference B − A (95% CI)", "n A / n B"],
-            comparisons,
+            mark_primary(comparisons, experiment),
         ),
     ]

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel, TypeAdapter
 
+from hindsight.harness import Experiment
 from hindsight.stamp import TRAILER_ARM, TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
 from hindsight.stats import MIN_GROUP, interval, median_iqr, newcombe, rate, welch_difference
 
@@ -395,21 +396,39 @@ def compare_prs(label: str, a: list[PullRequest], b: list[PullRequest], base: li
     ]
 
 
-def comparison_rows(grouping: Grouping, base: list[BaseCommit]) -> list[list[str]]:
+def mark_primary(rows: list[list[str]], experiment: Experiment | None) -> list[list[str]]:
+    """Rows with the running experiment's pre-named primary metric tagged, so the rest read as exploratory."""
+    if experiment is None:
+        return rows
+    prefix = f"{experiment.name}: "
+    return [
+        [r[0], f"{r[1]} (primary)", *r[2:]] if r[0].startswith(prefix) and r[1] == experiment.primary else r
+        for r in rows
+    ]
+
+
+EXPLORATORY_NOTE = (
+    "Judge an experiment on the row marked (primary), named in experiment.json before it started. The other rows "
+    "are exploratory: with no real effect, about a quarter of experiments show at least one of them separating by "
+    "chance (docs/BENCHMARK.md)."
+)
+
+
+def comparison_rows(grouping: Grouping, base: list[BaseCommit], experiment: Experiment | None) -> list[list[str]]:
     """Each version against the one before it on the same model, then each arm against its control."""
     rows: list[list[str]] = []
     for a, b in itertools.pairwise(grouping.versions):
         if a.model == b.model:
             rows += compare_prs(f"{a.harness_id} → {b.harness_id}", a.prs, b.prs, base)
     for arm, prs in sorted(grouping.arms.items()):
-        experiment, _, name = arm.partition("/")
-        control = grouping.arms.get(f"{experiment}/control")
+        arm_experiment, _, name = arm.partition("/")
+        control = grouping.arms.get(f"{arm_experiment}/control")
         if name != "control" and control is not None:
-            rows += compare_prs(f"{experiment}: control → {name}", control, prs, base)
-    return rows
+            rows += compare_prs(f"{arm_experiment}: control → {name}", control, prs, base)
+    return mark_primary(rows, experiment)
 
 
-def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime) -> list[Table]:
+def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime, experiment: Experiment | None) -> list[Table]:
     versions = grouping.versions
     rows = [group_row(g, versions[i - 1] if i else None, base, now) for i, g in enumerate(versions)]
     footer = [f"Unstamped PRs (not Claude-assisted or not stamped): {grouping.unstamped}"]
@@ -428,9 +447,10 @@ def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime) -> list
             "Newcombe's interval in percentage points; counts use a Welch interval on the mean. Lines changed and "
             "hours to merge are skewed, so they show B / A as a ratio of geometric means (×0.50 is half). Nothing is "
             "adjusted for PR size, because a harness can change PR size; Lines changed shows whether it did. "
-            "An interval that spans zero, or ×1.00 for a ratio, means the data does not separate the two.",
+            "An interval that spans zero, or ×1.00 for a ratio, means the data does not separate the two. "
+            + EXPLORATORY_NOTE,
             COMPARISON_COLUMNS,
-            comparison_rows(grouping, base),
+            comparison_rows(grouping, base, experiment),
         ),
     ]
 

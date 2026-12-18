@@ -11,7 +11,7 @@ from typing import Annotated
 import typer
 
 from hindsight import report, stamp, telemetry
-from hindsight.harness import HarnessError, git, shared_components, state_dir
+from hindsight.harness import HarnessError, git, load_experiment, shared_components, state_dir
 
 app = typer.Typer(no_args_is_help=True)
 stamp_app = typer.Typer(no_args_is_help=True, help="Hook entry points.")
@@ -84,8 +84,9 @@ def report_command(
     repo = report.current_repo()
     project = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
     grouping = report.group_prs(report.fetch_prs(repo, since))
-    tables = report.pr_tables(grouping, report.fetch_base_history(repo, since), datetime.now(UTC))
-    tables += telemetry.session_tables(state_dir(), project, start)
+    experiment = load_experiment(project)
+    tables = report.pr_tables(grouping, report.fetch_base_history(repo, since), datetime.now(UTC), experiment)
+    tables += telemetry.session_tables(state_dir(), project, start, experiment)
     title = f"Hindsight report: {repo} since {since}"
     out.mkdir(parents=True, exist_ok=True)
     markdown = report.render_markdown(title, tables)

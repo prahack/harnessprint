@@ -123,7 +123,9 @@ def declare_experiment(repo: Path, name: str) -> None:
     arms.mkdir(parents=True, exist_ok=True)
     (arms / "strict.md").write_text("This repository requires a test with every change.\n")
     (arms / "experiment.json").write_text(
-        json.dumps({"name": name, "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}})
+        json.dumps(
+            {"name": name, "primary": "Merged", "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}}
+        )
     )
 
 

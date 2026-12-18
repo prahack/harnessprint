@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from hindsight import telemetry
-from hindsight.harness import Arm
+from hindsight import report, telemetry
+from hindsight.harness import PRIMARY_METRICS, Arm, Experiment
 from hindsight.stamp import Session, save_session
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -95,7 +95,7 @@ def test_session_tables_group_this_machines_sessions_by_harness(tmp_path: Path) 
                             if a["key"] == "session.id":
                                 a["value"]["stringValue"] = sid
         telemetry.ingest(tmp_path, json.dumps(recorded).encode())
-    sessions, comparisons = telemetry.session_tables(tmp_path, project, datetime(2026, 12, 1, tzinfo=UTC))
+    sessions, comparisons = telemetry.session_tables(tmp_path, project, datetime(2026, 12, 1, tzinfo=UTC), None)
     assert [r[:3] for r in sessions.rows] == [["h_aaaaaaaaaaaa", "3", "3"]]
     assert comparisons.rows == [
         ["rule: control → strict", "all", "not enough data (n<20 sessions with telemetry)", "2 / 1"]
@@ -108,3 +108,20 @@ def test_enable_telemetry_refuses_to_overwrite_a_different_value(tmp_path: Path)
     path.write_text(json.dumps({"env": {"OTEL_METRICS_EXPORTER": "console"}}))
     with pytest.raises(telemetry.TelemetryError, match="already sets"):
         telemetry.enable_telemetry(tmp_path)
+
+
+def test_session_comparison_shows_cost_and_time_as_ratios_and_marks_the_primary() -> None:
+    def sessions(cost: float) -> list[telemetry.SessionTelemetry]:
+        return [
+            telemetry.EMPTY.model_copy(
+                update={"cost_usd": cost * (1 + i % 3), "active_seconds": 600.0 + i, "edits_accepted": 3.0}
+            )
+            for i in range(20)
+        ]
+
+    rows = telemetry.session_comparison("rule: control → strict", sessions(1.0), sessions(0.5))
+    experiment = Experiment(name="rule", primary="Cost USD", arms={"control": None, "strict": "s.md"})
+    marked = report.mark_primary(rows, experiment)
+    assert [r[1] for r in marked] == ["Cost USD (primary)", "Active minutes", "Edit rejection share"]
+    assert {r[1] for r in rows} <= set(PRIMARY_METRICS)
+    assert marked[0][2].startswith("×0.50 (×0.") and marked[1][2].startswith("×1.00 (")

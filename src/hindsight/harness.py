@@ -17,8 +17,24 @@ class HarnessError(RuntimeError):
     """The harness could not be fingerprinted."""
 
 
+# Comparison rows an experiment may name as its primary metric; tests check that the report prints each one.
+PRIMARY_METRICS = (
+    "Merged",
+    "Lines changed",
+    "Changes-requested rounds",
+    "Review comments /100 lines",
+    "Hours to merge",
+    "Failing-CI commits",
+    "Reverted ≤14d",
+    "Cost USD",
+    "Active minutes",
+    "Edit rejection share",
+)
+
+
 class Experiment(BaseModel):
     name: str
+    primary: str
     arms: dict[str, str | None]
 
 
@@ -129,6 +145,8 @@ def load_experiment(project: Path) -> Experiment | None:
         experiment = Experiment.model_validate_json(path.read_text())
     except ValidationError as error:
         raise HarnessError(f"{path} is not a valid experiment: {error}") from error
+    if experiment.primary not in PRIMARY_METRICS:
+        raise HarnessError(f"{path}: primary {experiment.primary!r} is not one of {', '.join(PRIMARY_METRICS)}")
     if "control" not in experiment.arms:
         raise HarnessError(f"{path}: experiment {experiment.name!r} needs an arm named 'control'")
     for arm, arm_path in experiment.arms.items():
