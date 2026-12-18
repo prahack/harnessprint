@@ -30,6 +30,7 @@ Four tables: PRs by harness version, PR comparisons, sessions on this machine, s
 - A comparison gives B − A with a 95% interval. An interval spanning zero means the data does not separate them; say so plainly.
 - "not enough data" means fewer than 20 per group. Draw no conclusion from those numbers.
 - Experiment rows ("<experiment>: control → <arm>") ran in the same weeks, so they are stronger evidence than version-to-version rows.
+- Lines changed and hours to merge are ratios: ×0.60 means B is 0.6 times A, and an interval spanning ×1.00 does not separate them.
 - Means are not adjusted for PR size. Report the "Lines changed" row beside them: if it moved, part of any other difference may come from PR size.
 - "PRs under half the previous version's size" means easier work; any gain may come from that.
 - Session tables cover only this machine.

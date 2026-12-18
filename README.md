@@ -257,8 +257,9 @@ The report has four tables: PRs by harness version, PR comparisons, sessions on 
 **Comparisons** give the difference B − A with a 95% interval:
 
 - **Rates** use [Newcombe's hybrid score interval](https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I), in percentage points.
-- **PR means** use a Welch interval and are not adjusted for PR size, because a harness can change PR size and an adjustment would hide that effect.
-- **Lines changed** shows whether PR size moved. Read it with review comments /100 lines, which divides by size.
+- **PR counts** compare means with a Welch interval.
+- **Lines changed and hours to merge** are skewed: a few huge PRs would swamp a mean. They show B / A as a ratio of geometric means, from a Welch interval on the logs ([Bland and Altman, BMJ 1996](https://doi.org/10.1136/bmj.312.7039.1153)); ×0.50 is half, and an interval spanning ×1.00 does not separate them.
+- **Nothing is adjusted for PR size**, because a harness can change PR size and an adjustment would hide that effect. Lines changed shows whether PR size moved. Read it with review comments /100 lines, which divides by size.
 - **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval. Sessions on one branch share an arm, so these intervals run somewhat narrow; judge an experiment on its PR rows.
 - **Under 20 per group** the row says "not enough data". Passing 20 is not enough to detect most effects: [docs/BENCHMARK.md](docs/BENCHMARK.md) lists the PRs each metric needs.
 
