@@ -17,10 +17,10 @@ Run commands from the measured repository's root. `HS` below is `uv run --projec
 Write the variant as factual statements ("This repository requires a test for every behaviour change.") in `.claude/hindsight/<arm>.md`, then `.claude/hindsight/experiment.json`:
 
 ```json
-{"name": "<experiment>", "arms": {"control": null, "<arm>": ".claude/hindsight/<arm>.md"}}
+{"name": "<experiment>", "primary": "<metric>", "arms": {"control": null, "<arm>": ".claude/hindsight/<arm>.md"}}
 ```
 
-One arm must be `control`. Commit both files. A branch keeps the arm of its first stamped commit, so tell the user to check out the PR's branch before starting Claude on existing work. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.
+Ask the user which single metric decides the experiment before writing `primary`; the README lists the allowed names. To separate content from length, offer a `placebo` arm of similar length with irrelevant text. One arm must be `control`. Commit both files. A branch keeps the arm of its first stamped commit, so tell the user to check out the PR's branch before starting Claude on existing work. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.
 
 ## Explaining the report
 
@@ -30,7 +30,8 @@ Four tables: PRs by harness version, PR comparisons, sessions on this machine, s
 - A comparison gives B − A with a 95% interval. An interval spanning zero means the data does not separate them; say so plainly.
 - "not enough data" means fewer than 20 per group. Draw no conclusion from those numbers.
 - Experiment rows ("<experiment>: control → <arm>") ran in the same weeks, so they are stronger evidence than version-to-version rows.
-- Lines changed and hours to merge are ratios: ×0.60 means B is 0.6 times A, and an interval spanning ×1.00 does not separate them.
+- Lead with the row marked (primary). Call any other separated row a lead to follow up, not a finding.
+- Lines changed, hours to merge, session cost and active minutes are ratios: ×0.60 means B is 0.6 times A, and an interval spanning ×1.00 does not separate them.
 - Means are not adjusted for PR size. Report the "Lines changed" row beside them: if it moved, part of any other difference may come from PR size.
 - "PRs under half the previous version's size" means easier work; any gain may come from that.
 - Session tables cover only this machine.

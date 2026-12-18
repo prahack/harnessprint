@@ -104,6 +104,7 @@ Research on 2026-12-15 against primary sources; each choice names what it beat.
 | Welch interval | Welch 1947, *Biometrika* 34:28 (unequal variances; normal quantile, since each group has 20 or more) | Difference of two means, unadjusted (D6) |
 | Ratio of geometric means | Bland and Altman, [*BMJ* 312:1153 (1996)](https://doi.org/10.1136/bmj.312.7039.1153) | Welch interval on log lines and log hours, back-transformed to B / A (D6) |
 | Session as unit of analysis | Kohavi et al. ch. 14 (analysis unit = randomization unit) | Edit rejection is averaged per session before comparing, so many edits in one session do not shrink the interval. Sessions that inherit a branch's arm are not independently assigned, so session intervals run somewhat narrow; PR rows are the main result of an experiment |
+| Pre-named primary metric | Kohavi, Tang and Xu (multiple testing); `make bench` measured 24% to 28% of no-effect experiments with a chance separation in at least one of seven PR rows | `experiment.json` names one primary metric; other rows are exploratory (D9) |
 | Telemetry over OTLP | OpenTelemetry OTLP spec; Claude Code monitoring docs | Session cost, tokens, active time and edit decisions, joined to the harness by `session.id` |
 
 Deferred, each a `TODO` in this plan rather than code:
@@ -113,13 +114,34 @@ Deferred, each a `TODO` in this plan rather than code:
 - TODO(durability): share of AI lines rewritten within 30 days, from Git AI's `overriden_lines`.
 - TODO(model-switch): `PostModelSwitch` once Claude Code 2.1.251+ is the floor.
 
+## Harness evaluation research (2026-12-18)
+
+Checked against each paper's arXiv abstract; full texts not read. No accepted standard for benchmarking a coding-agent harness exists. The field has offline methods and disclosure proposals:
+
+| Finding | Source | Effect here |
+| --- | --- | --- |
+| Paired with/without runs on the same tasks are the baseline design; curated skills raised pass rates from 33.9% to 50.5% across 18 model-harness pairs | [SkillsBench, arXiv 2602.12670](https://arxiv.org/abs/2602.12670) | Experiments already pair `control` with each arm |
+| A length-matched irrelevant control separates content from prompt length; with it, skills lowered Pass@2 by 1.3% to 4.2% and raised token cost 72% to 394% | [WebDev-Skills-Bench, arXiv 2608.23067](https://arxiv.org/abs/2608.23067) | Placebo arm recipe in the README |
+| Context files did not generally raise task success and raised inference cost over 20% | [Gloaguen et al., arXiv 2602.11988](https://arxiv.org/abs/2602.11988) | Success effects are small; cost is the likelier signal |
+| Context strategy moved correctness by no more than 10 to 15 pp (equivalence test) | [Khatri, arXiv 2607.27250](https://arxiv.org/abs/2607.27250) | Same |
+| AGENTS.md lowered median runtime 28.6% and output tokens 16.6% | [Lulla et al., arXiv 2601.20404](https://arxiv.org/abs/2601.20404) | Cost and active time compared as ratios (D6) |
+| File size, position, architecture and conflicts had no detectable effect on instruction adherence over 1,650 sessions | [McMillan, arXiv 2605.10039](https://arxiv.org/abs/2605.10039) | Expect nulls on structural edits |
+| One run is not a reliable measure of a configuration; about five repeated runs are needed to compare two | [Wiedmann et al., arXiv 2610.01618](https://arxiv.org/abs/2610.01618) | Applies to a later offline replay, not to PR data |
+| A small budgeted task set tracks the full benchmark for repeated baseline-versus-candidate checks | [DeltaSelect, arXiv 2609.19607](https://arxiv.org/abs/2609.19607) | Candidate for the later offline phase |
+| Online A/B tests take weeks, so teams use production-derived offline benchmarks | [REAP, arXiv 2604.01527](https://arxiv.org/abs/2604.01527) | The slow loop Hindsight runs; the reason few others do |
+| Harness disclosure: a Harness Card proposal and the ReproEvalCard checklist, neither widely adopted | [arXiv 2605.23950](https://arxiv.org/abs/2605.23950); [ACL 2026 short 22](https://aclanthology.org/2026.acl-short.22/) | The manifest already records the harness by content |
+| Committed AI configuration correlates with half the rise in cognitive complexity after agent adoption; observational | [RAMP, arXiv 2608.25241](https://arxiv.org/abs/2608.25241) | TODO(quality-delta) |
+
+**Research gap.** No randomized study found assigns harness variants inside working teams and measures PR outcomes; randomized field trials cover tool access (completion-era Copilot), and harness work is offline or observational. Hindsight's Phase 0 is that missing design. This rests on searches, not a systematic review.
+
 ## Decisions (v0.2)
 
 - **D4 shared harness ID**: `Harness-Id` hashes only shared components (`project:*`, `experiment:*`, project-scope plugins). The personal layer and user-scope plugins stay in the local manifest. Rejected: the full ID in the trailer, which differs per developer, so groups approach individuals and a public commit would carry a stable per-person pseudonym.
 - **D5 experiments**: `.claude/hindsight/experiment.json` names an experiment and its arms; each arm is a Markdown file injected as SessionStart `additionalContext`, or `null` for no injection; one arm must be `control`. Commits carry `Harness-Arm: <experiment>/<arm>`. A session takes the first of: the arm it already had (SessionStart reruns on resume and compaction), the arm on the oldest stamped commit in `origin/HEAD..HEAD`, the salted hash of its ID. A PR built over several sessions therefore stays in one arm. Rejected: hashing every session on its own, which excluded multi-session PRs as mixed and biased the report toward small PRs; hashing the branch name, which is often still `main` when the session starts. Rejected: swapping CLAUDE.md files per session, which races with Claude Code loading them and leaves the working tree dirty.
-- **D6 comparisons**: adjacent versions, and each arm against `control`, get a difference with a 95% interval: Newcombe for rates, unadjusted mean difference with a Welch normal interval for counts, and a ratio of geometric means for lines changed and hours to merge. Lines changed has its own row, so an effect on PR size is visible. Both require 20 per group, else "not enough data". No p-values and no winner. Rejected: [CUPED](https://exp-platform.com/cuped/) adjustment by PR size, because CUPED needs a covariate from before the experiment, and a harness can change PR size, so adjusting can hide a real effect. Rejected: plain means for lines and hours, which `make bench` showed detect a halving under 45% of the time at 400 PRs per arm, because a few very large values dominate. Rejected: bootstrap intervals, which add run-to-run noise to a report people compare week to week.
+- **D6 comparisons**: adjacent versions, and each arm against `control`, get a difference with a 95% interval: Newcombe for rates, unadjusted mean difference with a Welch normal interval for counts, and a ratio of geometric means for lines changed, hours to merge, session cost and active minutes. Lines changed has its own row, so an effect on PR size is visible. Both require 20 per group, else "not enough data". No p-values and no winner. Rejected: [CUPED](https://exp-platform.com/cuped/) adjustment by PR size, because CUPED needs a covariate from before the experiment, and a harness can change PR size, so adjusting can hide a real effect. Rejected: plain means for lines and hours, which `make bench` showed detect a halving under 45% of the time at 400 PRs per arm, because a few very large values dominate. Rejected: bootstrap intervals, which add run-to-run noise to a report people compare week to week.
 - **D7 telemetry**: `hindsight collect` is a local OTLP/HTTP JSON receiver that keeps per-session sums of the six metrics above and drops every identity attribute (`user.*`, `organization.id`, `host.*`). The report's session section is per machine. Rejected: running an OpenTelemetry Collector, a second program for one developer to operate.
 - **D8 install**: the repo is its own local marketplace (`hindsight@hindsight`). Rejected: `--plugin-dir`, which lasts one session.
+- **D9 primary metric**: `experiment.json` requires `primary`, one of `harness.PRIMARY_METRICS`, and the report tags that comparison row; the rest are exploratory. Session metrics as primary see only the machine running the report. Rejected: a multiplicity correction such as Bonferroni over every row, which widens the one interval the team cares about to protect rows it does not. Existing experiment files without `primary` stop loading at session start, with an error naming the choices.
 
 ## Not verified
 

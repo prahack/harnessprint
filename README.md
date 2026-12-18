@@ -221,17 +221,21 @@ Before-and-after comparisons mix a harness change with everything else that chan
    This repository requires a test for every behaviour change.
    ```
 
-2. Declare the experiment in `.claude/hindsight/experiment.json`. One arm must be `control`; `null` means nothing is injected.
+2. Declare the experiment in `.claude/hindsight/experiment.json`. One arm must be `control`; `null` means nothing is injected. `primary` names the one comparison row the experiment is judged on, chosen before it starts.
 
    ```json
-   {"name": "tests-rule", "arms": {"control": null, "tests-rule": ".claude/hindsight/tests-rule.md"}}
+   {"name": "tests-rule", "primary": "Merged", "arms": {"control": null, "tests-rule": ".claude/hindsight/tests-rule.md"}}
    ```
+
+   `primary` is one of `Merged`, `Lines changed`, `Changes-requested rounds`, `Review comments /100 lines`, `Hours to merge`, `Failing-CI commits`, `Reverted ≤14d`, `Cost USD`, `Active minutes`, `Edit rejection share`. The last three come from session telemetry, which covers only the machine running the report. Research so far finds harness changes move cost and time more than task success.
 
 3. Commit both files. The first session on a branch is assigned an arm by `sha256("<experiment>:<session_id>") mod arms`. Later sessions inherit the arm from the branch's commits, and a resumed session keeps its own, so a PR built over several sessions stays in one arm. The treatment arm's text reaches Claude as SessionStart `additionalContext`, and commits carry `Harness-Arm: tests-rule/tests-rule`.
 
 4. Check out the PR's branch before starting Claude on existing work. The arm is fixed at session start, so a session started on `main` that then switches to a branch can carry the other arm, and the report excludes that PR as mixed.
 
-The report then compares each arm with `control`. End the experiment by deleting `experiment.json`, and keep the variant by moving its text into CLAUDE.md.
+To tell the variant's content from its length, add a placebo arm: a file of about the same length with true but irrelevant text, for example `"placebo": ".claude/hindsight/placebo.md"`. If placebo moves the metric as much as the variant does, the length did it. A third arm needs half again as many PRs.
+
+The report then compares each arm with `control` and marks the primary row. End the experiment by deleting `experiment.json`, and keep the variant by moving its text into CLAUDE.md.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -258,8 +262,10 @@ The report has four tables: PRs by harness version, PR comparisons, sessions on 
 
 - **Rates** use [Newcombe's hybrid score interval](https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I), in percentage points.
 - **PR counts** compare means with a Welch interval.
+- **The primary row** decides an experiment. With no real effect, about a quarter of experiments show at least one other row separating by chance, so treat those rows as leads.
 - **Lines changed and hours to merge** are skewed: a few huge PRs would swamp a mean. They show B / A as a ratio of geometric means, from a Welch interval on the logs ([Bland and Altman, BMJ 1996](https://doi.org/10.1136/bmj.312.7039.1153)); ×0.50 is half, and an interval spanning ×1.00 does not separate them.
 - **Nothing is adjusted for PR size**, because a harness can change PR size and an adjustment would hide that effect. Lines changed shows whether PR size moved. Read it with review comments /100 lines, which divides by size.
+- **Session cost and active minutes** are ratios too, for the same reason.
 - **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval. Sessions on one branch share an arm, so these intervals run somewhat narrow; judge an experiment on its PR rows.
 - **Under 20 per group** the row says "not enough data". Passing 20 is not enough to detect most effects: [docs/BENCHMARK.md](docs/BENCHMARK.md) lists the PRs each metric needs.
 
