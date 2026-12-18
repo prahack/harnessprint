@@ -260,7 +260,7 @@ The report has four tables: PRs by harness version, PR comparisons, sessions on 
 - **PR means** use a Welch interval and are not adjusted for PR size, because a harness can change PR size and an adjustment would hide that effect.
 - **Lines changed** shows whether PR size moved. Read it with review comments /100 lines, which divides by size.
 - **Session means** treat one session as one observation, so a long session with many edits cannot shrink the interval. Sessions on one branch share an arm, so these intervals run somewhat narrow; judge an experiment on its PR rows.
-- **Under 20 per group** the row says "not enough data".
+- **Under 20 per group** the row says "not enough data". Passing 20 is not enough to detect most effects: [docs/BENCHMARK.md](docs/BENCHMARK.md) lists the PRs each metric needs.
 
 An interval that spans zero means the data does not separate the two. The report never declares a winner; a difference is a reason to look closer or run an offline replay, not proof.
 
@@ -294,6 +294,7 @@ An interval that spans zero means the data does not separate the two. The report
 uv sync
 make hooks   # once per clone: pre-commit gate and commit-msg checks
 make check   # ruff, mypy --strict, pytest, claude plugin validate
+make bench   # about 90 s: false alarm and detection rates, written to docs/BENCHMARK.md
 ```
 
 - **Layout**: `harness.py` hashes and assigns arms, `stamp.py` runs the hooks and trailers, `report.py` reads GitHub and builds the PR tables, `stats.py` holds the interval estimators, `telemetry.py` is the OTLP receiver and session tables, `cli.py` is the Typer app. The repo root is the plugin and its own marketplace.

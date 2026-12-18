@@ -9,6 +9,8 @@ Stamps each Claude Code session with a harness ID, carries it onto commits as tr
 
 `make check` runs ruff, `mypy --strict`, pytest and `claude plugin validate .`. Run `make hooks` once per clone to turn on `githooks/`.
 
+After changing `stats.py`, or the grouping, metrics or comparisons in `report.py`, run `make bench` (about 90 s) and include the regenerated [docs/BENCHMARK.md](docs/BENCHMARK.md) in the diff. It fails when a row's false alarm rate passes 7%.
+
 ## Verify, then record
 
 A Claude Code hook event or field, a plugin manifest key, a Git AI behaviour or a GitHub API field gets checked against its source and added to the PLAN.md facts table before code depends on it. The installed Claude Code is 2.1.224; `claude plugin validate .` rejects hook events newer than that, as it did `PostModelSwitch`.
