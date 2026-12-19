@@ -11,7 +11,7 @@
     <a href="https://github.com/prahack/harnessprint/issues">Issues</a>
   </p>
 
-[![Python][python-shield]][python-url] [![Claude Code plugin][plugin-shield]][plugin-url] [![Status][status-shield]](docs/PROPOSAL.md) [![License: MIT][license-shield]](LICENSE)
+[![Python][python-shield]][python-url] [![Claude Code plugin][plugin-shield]][plugin-url] [![Status][status-shield]](docs/PROPOSAL.md) [![License: Apache 2.0][license-shield]](LICENSE)
 
 </div>
 
@@ -42,11 +42,12 @@ h_a3caddba6c2d
 5. [Usage](#usage)
 6. [Experiments](#experiments)
 7. [Reading the report](#reading-the-report)
-8. [Privacy](#privacy)
-9. [Limitations](#limitations)
-10. [Development](#development)
-11. [Status and roadmap](#status-and-roadmap)
-12. [Licence](#licence)
+8. [Benchmarking the report](#benchmarking-the-report)
+9. [Privacy](#privacy)
+10. [Limitations](#limitations)
+11. [Development](#development)
+12. [Status and roadmap](#status-and-roadmap)
+13. [Licence and citation](#licence-and-citation)
 
 </details>
 
@@ -273,6 +274,41 @@ An interval that spans zero means the data does not separate the two. The report
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
+## Benchmarking the report
+
+A report that flags differences by chance, or misses real ones, would mislead the decisions it exists to inform. `make bench` checks the report's statistics against simulated experiments where the true answer is known, and writes the results to [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+```mermaid
+flowchart LR
+    Sim[Simulate PRs<br/>known effect or none] --> Report[Report's own<br/>grouping and comparisons]
+    Report --> Parse[Parse each printed<br/>95% interval]
+    Parse --> FA[False alarms<br/>no effect, interval excludes 0]
+    Parse --> Det[Detection<br/>real effect, interval excludes 0]
+    FA --> Gate{Any row over 7%?}
+    Gate -->|yes| Fail[make bench fails]
+```
+
+- **Simulated PRs** match the spread of 15 recorded pallets/click PRs: log-normal lines changed and hours to merge, and overdispersed counts for review rounds, comments and failing-CI commits. The base merge rate (70%), revert rate (5%) and failing-CI rate are assumptions.
+- **The code under test is the real code.** Simulated PRs go through `group_prs` and `compare_prs`, and the benchmark reads the intervals from the printed table, so a formatting or rounding bug counts too.
+- **False alarms**: 2000 experiments per group size with identical arms. A row should exclude zero about 5% of the time; over 7% fails the benchmark, and the gate blocks the change.
+- **Detection**: 500 experiments per effect, at 20, 50, 100, 200 and 400 PRs per arm. The table gives the share that detect the effect and the smallest group that reaches 80%.
+- **Mixing**: PRs built over two sessions, checking that sessions inheriting the branch's arm keep large PRs in the comparison.
+
+What the current numbers say:
+
+| Question | Answer |
+|---|---|
+| Does any single row cry wolf? | No. Every row stays at or under 6.3% with no real effect |
+| Will some row separate by chance? | In about a quarter of experiments, which is why one row is named primary in advance |
+| PRs per arm to see merge rate go from 70% to 90% | 100 |
+| PRs per arm to see merge rate go from 70% to 80% | 400 |
+| PRs per arm to see PR size halve | 200 |
+| Do multi-session PRs bias the result? | With arm inheritance, no: the reported size drop equals the real one (52%) |
+
+Run `make bench` (about 90 s) after changing `stats.py` or the comparisons in `report.py`, and commit the regenerated `docs/BENCHMARK.md` with the change. The numbers come from simulated PRs shaped like one repository; a repository with a different spread needs different group sizes.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
 ## Privacy
 
 - **Personal files** contribute one local hash. Their names and contents never leave the machine, and they are not in the harness ID.
@@ -332,13 +368,15 @@ flowchart LR
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
-## Licence
+## Licence and citation
 
-Distributed under the MIT License. See [LICENSE](LICENSE).
+Distributed under the Apache License 2.0. See [LICENSE](LICENSE). Redistributions and derivative works must carry the attribution in [NOTICE](NOTICE).
+
+To cite Harnessprint, use the "Cite this repository" button on GitHub, which reads [CITATION.cff](CITATION.cff).
 
 [python-shield]: https://img.shields.io/badge/python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white
 [python-url]: https://www.python.org/
 [plugin-shield]: https://img.shields.io/badge/Claude_Code-plugin-D97757?style=for-the-badge&logo=claude&logoColor=white
 [plugin-url]: https://code.claude.com/docs/en/plugins
-[license-shield]: https://img.shields.io/badge/license-MIT-blue?style=for-the-badge
+[license-shield]: https://img.shields.io/badge/license-Apache_2.0-blue?style=for-the-badge
 [status-shield]: https://img.shields.io/badge/status-phase_0_probe-orange?style=for-the-badge
