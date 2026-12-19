@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use Harnessprint, please cite it as below."
+title: "Harnessprint"
+abstract: "Stamps each Claude Code session and commit with a harness ID and reports pull request outcomes per harness version and experiment arm."
+type: software
+authors:
+  - family-names: "Gunaweera"
+    given-names: "Prabhanu"
+repository-code: "https://github.com/prahack/harnessprint"
+license: Apache-2.0
+version: "0.2.0"
+keywords:
+  - claude-code
+  - developer-productivity
+  - a-b-testing

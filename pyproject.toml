@@ -1,13 +1,13 @@
 [project]
 name = "harnessprint"
 version = "0.2.0"
-description = "Add your description here"
+description = "Stamps Claude Code sessions and commits with a harness ID and reports PR outcomes per harness version"
 authors = [
     { name = "Prabhanu Gunaweera" }
 ]
 requires-python = ">=3.12"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 dependencies = [
     "pydantic>=2.14.4",
     "typer>=0.29.3",
