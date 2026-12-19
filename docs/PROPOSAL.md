@@ -1,10 +1,10 @@
-# Hindsight — Harness outcome tracking proposal
+# Harnessprint — Harness outcome tracking proposal
 
 Dec 14, 2026 · @Prabhanu Gunaweera
 
 ## Summary
 
-Build a thin add-on, not a platform. Hindsight stamps every Claude Code session with a fingerprint of the harness in use (CLAUDE.md, skills, hooks, subagents, settings), then reports how the resulting PRs fared, grouped by harness version. Tagline: *Know which version of your Claude Code setup produced each PR, and how those PRs did.*
+Build a thin add-on, not a platform. Harnessprint stamps every Claude Code session with a fingerprint of the harness in use (CLAUDE.md, skills, hooks, subagents, settings), then reports how the resulting PRs fared, grouped by harness version. Tagline: *Know which version of your Claude Code setup produced each PR, and how those PRs did.*
 
 Two research passes cut the scope twice. Offline harness tuning on past PRs already exists, and so does team-wide distribution and skill analytics. Per-commit AI attribution exists too: [Git AI](https://github.com/git-ai-project/git-ai) records agent, model and session on every commit. What none of them record is the harness version, so no one can say whether a CLAUDE.md or skill change helped on real work.
 
@@ -12,7 +12,7 @@ The first phase is a 2–4 week probe on one team. If the numbers do not change 
 
 ## What research ruled out
 
-Every idea from the earlier drafts is already served. Hindsight should integrate with these, not rebuild them.
+Every idea from the earlier drafts is already served. Harnessprint should integrate with these, not rebuild them.
 
 | Idea from earlier drafts | Already done by |
 | --- | --- |
@@ -28,9 +28,9 @@ Every idea from the earlier drafts is already served. Hindsight should integrate
 
 ## The open gap and the probe
 
-The one question nothing answers today: did the last change to our CLAUDE.md or skills make real PRs better or worse? Hindsight answers it by tagging work with the harness that produced it and reading the outcomes GitHub already records.
+The one question nothing answers today: did the last change to our CLAUDE.md or skills make real PRs better or worse? Harnessprint answers it by tagging work with the harness that produced it and reading the outcomes GitHub already records.
 
-*Diagram: Every PR carries the harness version that produced it (Hindsight probe · stamp, join, report)*
+*Diagram: Every PR carries the harness version that produced it (Harnessprint probe · stamp, join, report)*
 
 The report is the product; stamping is just how its data gets collected. Each team decision feeds the next harness change, which the next report then checks.
 
@@ -84,13 +84,13 @@ Three small pieces, local-first, no server for the probe.
 
 | Piece | What it is | Size estimate |
 | --- | --- | --- |
-| `hindsight stamp` | Python script run by a Claude Code session-start hook and a git post-commit hook; writes the manifest and harness ID | \~200 lines |
-| `hindsight report` | CLI that reads harness IDs from git, pulls PR data with the `gh` CLI, and writes a Markdown and HTML report per harness version | \~400 lines |
-| Claude Code plugin | Installs the hooks and adds a `hindsight` skill that runs the report and explains it in plain language | Plugin manifest + one SKILL.md |
+| `harnessprint stamp` | Python script run by a Claude Code session-start hook and a git post-commit hook; writes the manifest and harness ID | \~200 lines |
+| `harnessprint report` | CLI that reads harness IDs from git, pulls PR data with the `gh` CLI, and writes a Markdown and HTML report per harness version | \~400 lines |
+| Claude Code plugin | Installs the hooks and adds a `harnessprint` skill that runs the report and explains it in plain language | Plugin manifest + one SKILL.md |
 
 Stack: Python 3.12 with uv, Typer for the CLI, SQLite cache for PR data, the `gh` CLI for GitHub. Distribution: a team installs the plugin from a marketplace; for the whole organization, Anthropic's managed settings can force-enable it.
 
-Git AI integration is a stretch goal. If Git AI can take the harness ID as a session `custom_attribute`, Hindsight writes it there and reuses Git AI's line-level data; if not, Hindsight keeps its own git note and offers the field upstream.
+Git AI integration is a stretch goal. If Git AI can take the harness ID as a session `custom_attribute`, Harnessprint writes it there and reuses Git AI's line-level data; if not, Harnessprint keeps its own git note and offers the field upstream.
 
 ## Roadmap
 
@@ -100,7 +100,7 @@ Each phase starts only when the previous gate (the diamond) is met. Stopping aft
 
 ## Re-validation
 
-Verdict: the gap holds, but it is narrow and easy for others to close, so Hindsight is worth a cheap probe and not yet a product. Each claim the proposal rests on was checked against what exists on 14 Dec 2026.
+Verdict: the gap holds, but it is narrow and easy for others to close, so Harnessprint is worth a cheap probe and not yet a product. Each claim the proposal rests on was checked against what exists on 14 Dec 2026.
 
 | Claim | What was checked | Result |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ Open questions:
 Export this doc as Markdown, save it as `docs/PROPOSAL.md` in a new empty repo, then paste the prompt below into Claude Code there.
 
 ```markdown
-Read docs/PROPOSAL.md in full. Build Phase 0 of Hindsight only: harness fingerprinting plus a PR outcome report. Nothing from later phases.
+Read docs/PROPOSAL.md in full. Build Phase 0 of Harnessprint only: harness fingerprinting plus a PR outcome report. Nothing from later phases.
 
 Before writing code:
 1. Read the Git AI standard (git-ai-project/git-ai, specs/git_ai_standard_v3.0.0.md) and its docs on custom_attributes. Tell me whether a Claude Code hook can set a custom attribute per session. If yes, plan to store the harness ID there; if not, plan a git note under refs/notes/harness.
@@ -143,10 +143,10 @@ Before writing code:
 3. Write docs/PLAN.md: manifest format, hashing rules, storage choice, report layout. Stop and show me.
 
 After I approve:
-- Python 3.12, uv, Typer. Commands: `hindsight stamp`, `hindsight show <commit>`, `hindsight report --since <date>`.
+- Python 3.12, uv, Typer. Commands: `harnessprint stamp`, `harnessprint show <commit>`, `harnessprint report --since <date>`.
 - Manifest per the "What gets stamped" section; personal files are hashed, never read into the manifest as text.
 - Report per the "Outcome metrics" section, using the gh CLI; print "not enough data" when a version has under 20 PRs.
-- A Claude Code plugin folder that installs the hooks and a `hindsight` skill that runs and explains the report.
+- A Claude Code plugin folder that installs the hooks and a `harnessprint` skill that runs and explains the report.
 - Tests with a fixture git repo and recorded gh responses; no network in tests.
 
 Rules: never upload file contents anywhere; never report per person; no model API calls.

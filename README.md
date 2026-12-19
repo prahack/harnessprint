@@ -1,6 +1,6 @@
 <a id="readme-top"></a>
 <div align="center">
-  <h3 align="center">Hindsight</h3>
+  <h3 align="center">Harnessprint</h3>
   <p align="center">
     Know which version of your Claude Code setup produced each PR, and how those PRs did.
     <br /><br />
@@ -8,7 +8,7 @@
     &middot;
     <a href="docs/PLAN.md">Plan and verified facts</a>
     &middot;
-    <a href="https://github.com/prahack/hindsight/issues">Issues</a>
+    <a href="https://github.com/prahack/harnessprint/issues">Issues</a>
   </p>
 
 [![Python][python-shield]][python-url] [![Claude Code plugin][plugin-shield]][plugin-url] [![Status][status-shield]](docs/PROPOSAL.md) [![License: MIT][license-shield]](LICENSE)
@@ -22,7 +22,7 @@ feat: add hello
 Harness-Id: h_a3caddba6c2d
 Harness-Claude-Code: 2.1.224
 
-$ hindsight show HEAD
+$ harnessprint show HEAD
 Harness-Id: h_a3caddba6c2d
 Harness-Claude-Code: 2.1.224
 
@@ -70,21 +70,21 @@ It is a Phase 0 probe. If its numbers never change a harness decision, the proje
 ```mermaid
 sequenceDiagram
     participant CC as Claude Code
-    participant HS as hindsight stamp
-    participant State as ~/.local/state/hindsight
+    participant HS as harnessprint stamp
+    participant State as ~/.local/state/harnessprint
     participant Git as git commit
 
     CC->>HS: SessionStart hook (session_id)
     HS->>HS: hash shared harness, pick experiment arm
     HS->>State: manifests/h_….json and sessions/<id>.json
-    HS-->>CC: export HINDSIGHT_SESSION via CLAUDE_ENV_FILE, arm text as additionalContext
+    HS-->>CC: export HARNESSPRINT_SESSION via CLAUDE_ENV_FILE, arm text as additionalContext
     CC->>Git: Bash tool runs git commit (env var inherited)
     Git->>HS: prepare-commit-msg hook
     HS->>HS: recompute harness ID, compare with session start
     HS->>Git: Harness-Id, Harness-Arm, Harness-Model, Harness-Claude-Code trailers
 ```
 
-A commit you make in your own terminal has no `HINDSIGHT_SESSION`, so the hook exits at once and the commit stays unstamped. If the shared harness changed during the session, the commit is stamped `Harness-Id: mixed <start> <now>` and left out of comparisons. A session outside a git repository is skipped.
+A commit you make in your own terminal has no `HARNESSPRINT_SESSION`, so the hook exits at once and the commit stays unstamped. If the shared harness changed during the session, the commit is stamped `Harness-Id: mixed <start> <now>` and left out of comparisons. A session outside a git repository is skipped.
 
 The ID lives in a commit trailer because trailers travel with the commit through push, rebase, amend and squash-merge text, and GitHub returns them without a local clone. Git notes were rejected: they need push, fetch and rewrite config on every machine, and a GitHub squash merge drops them.
 
@@ -94,14 +94,14 @@ The ID lives in a commit trailer because trailers travel with the commit through
 flowchart LR
     GH[(GitHub)] -->|gh api graphql| PRs[PRs with commits and reviews]
     GH -->|gh api graphql| Base[Default-branch history]
-    OTel[Claude Code OTLP export] -->|hindsight collect| Tel[Per-session sums]
+    OTel[Claude Code OTLP export] -->|harnessprint collect| Tel[Per-session sums]
     PRs --> Group{Trailers}
     Group -->|one ID| Versions[By harness ID + model]
     Group -->|Harness-Arm| Arms[By experiment arm]
     Group -->|none, two IDs, mixed| Out1[Unstamped or excluded]
     Base -->|This reverts commit sha| Versions
     Tel --> Sessions[Sessions by harness and arm]
-    Versions & Arms & Sessions --> Report[hindsight-report.md / .html]
+    Versions & Arms & Sessions --> Report[harnessprint-report.md / .html]
 ```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -147,11 +147,11 @@ Rules and the source behind each are in [docs/PLAN.md](docs/PLAN.md).
 
 ### Steps
 
-1. **Clone Hindsight and build its environment.**
+1. **Clone Harnessprint and build its environment.**
 
    ```sh
-   git clone https://github.com/prahack/hindsight.git ~/hindsight
-   uv sync --project ~/hindsight
+   git clone https://github.com/prahack/harnessprint.git ~/harnessprint
+   uv sync --project ~/harnessprint
    ```
 
 2. **Check your PR volume** from inside your project. Divide by four for PRs per week; under about 10 a week, PR comparisons only show large effects, so lean on session telemetry and experiments.
@@ -163,27 +163,27 @@ Rules and the source behind each are in [docs/PLAN.md](docs/PLAN.md).
 3. **Install the plugin for this project only.** `--scope local` writes to your project's `.claude/settings.local.json`, so nothing is committed and other projects are untouched.
 
    ```sh
-   claude plugin marketplace add ~/hindsight --scope local
-   claude plugin install hindsight@hindsight --scope local
+   claude plugin marketplace add ~/harnessprint --scope local
+   claude plugin install harnessprint@harnessprint --scope local
    ```
 
 4. **Install the commit hook**, from the clone so the hook keeps a stable Python path.
 
    ```sh
-   uv run --project ~/hindsight hindsight install
+   uv run --project ~/harnessprint harnessprint install
    ```
 
 5. **Turn on session telemetry** (optional, recommended). This adds the OTLP settings to `.claude/settings.local.json`; keep the collector running in a spare terminal while you work.
 
    ```sh
-   uv run --project ~/hindsight hindsight enable-telemetry
-   uv run --project ~/hindsight hindsight collect
+   uv run --project ~/harnessprint harnessprint enable-telemetry
+   uv run --project ~/harnessprint harnessprint collect
    ```
 
 6. **Confirm it works.** Start `claude` in the project, ask it to make a small commit, then:
 
    ```sh
-   uv run --project ~/hindsight hindsight show HEAD
+   uv run --project ~/harnessprint harnessprint show HEAD
    ```
 
    A `Harness-Id` line means the loop works. The first session after install takes about 45 seconds while uv builds the plugin's environment.
@@ -191,7 +191,7 @@ Rules and the source behind each are in [docs/PLAN.md](docs/PLAN.md).
 7. **Measure.** Write the change you are testing and your prediction in a harness log (one line: date, harness ID, change, expected effect, guardrail). Collect two weeks of baseline, make one change, collect two more, or run an [experiment](#experiments) instead. Then report:
 
    ```sh
-   uv run --project ~/hindsight hindsight report --since 2026-12-01 --out .hindsight
+   uv run --project ~/harnessprint harnessprint report --since 2026-12-01 --out .harnessprint
    ```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
@@ -200,14 +200,14 @@ Rules and the source behind each are in [docs/PLAN.md](docs/PLAN.md).
 
 | Command | What it does |
 |---|---|
-| `hindsight show <commit>` | Trailers and component hashes behind a commit's harness ID |
-| `hindsight report --since YYYY-MM-DD --out DIR` | Writes `hindsight-report.md` and `.html`, prints the Markdown |
-| `hindsight install` | Installs the `prepare-commit-msg` git hook |
-| `hindsight enable-telemetry` | Adds Claude Code's OTLP settings to `.claude/settings.local.json` |
-| `hindsight collect [--port 4318]` | Local OTLP/HTTP JSON receiver for Claude Code metrics |
-| `hindsight stamp session` / `stamp commit FILE` | Hook entry points; Claude Code and git call these |
+| `harnessprint show <commit>` | Trailers and component hashes behind a commit's harness ID |
+| `harnessprint report --since YYYY-MM-DD --out DIR` | Writes `harnessprint-report.md` and `.html`, prints the Markdown |
+| `harnessprint install` | Installs the `prepare-commit-msg` git hook |
+| `harnessprint enable-telemetry` | Adds Claude Code's OTLP settings to `.claude/settings.local.json` |
+| `harnessprint collect [--port 4318]` | Local OTLP/HTTP JSON receiver for Claude Code metrics |
+| `harnessprint stamp session` / `stamp commit FILE` | Hook entry points; Claude Code and git call these |
 
-Inside Claude Code, the `hindsight` skill runs these and explains the result.
+Inside Claude Code, the `harnessprint` skill runs these and explains the result.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -215,16 +215,16 @@ Inside Claude Code, the `hindsight` skill runs these and explains the result.
 
 Before-and-after comparisons mix a harness change with everything else that changed that fortnight. An experiment runs both variants in the same weeks instead.
 
-1. Write the variant as plain facts in a Markdown file, for example `.claude/hindsight/tests-rule.md`:
+1. Write the variant as plain facts in a Markdown file, for example `.claude/harnessprint/tests-rule.md`:
 
    ```markdown
    This repository requires a test for every behaviour change.
    ```
 
-2. Declare the experiment in `.claude/hindsight/experiment.json`. One arm must be `control`; `null` means nothing is injected. `primary` names the one comparison row the experiment is judged on, chosen before it starts.
+2. Declare the experiment in `.claude/harnessprint/experiment.json`. One arm must be `control`; `null` means nothing is injected. `primary` names the one comparison row the experiment is judged on, chosen before it starts.
 
    ```json
-   {"name": "tests-rule", "primary": "Merged", "arms": {"control": null, "tests-rule": ".claude/hindsight/tests-rule.md"}}
+   {"name": "tests-rule", "primary": "Merged", "arms": {"control": null, "tests-rule": ".claude/harnessprint/tests-rule.md"}}
    ```
 
    `primary` is one of `Merged`, `Lines changed`, `Changes-requested rounds`, `Review comments /100 lines`, `Hours to merge`, `Failing-CI commits`, `Reverted ≤14d`, `Cost USD`, `Active minutes`, `Edit rejection share`. The last three come from session telemetry, which covers only the machine running the report. Research so far finds harness changes move cost and time more than task success.
@@ -233,7 +233,7 @@ Before-and-after comparisons mix a harness change with everything else that chan
 
 4. Check out the PR's branch before starting Claude on existing work. The arm is fixed at session start, so a session started on `main` that then switches to a branch can carry the other arm, and the report excludes that PR as mixed.
 
-To tell the variant's content from its length, add a placebo arm: a file of about the same length with true but irrelevant text, for example `"placebo": ".claude/hindsight/placebo.md"`. If placebo moves the metric as much as the variant does, the length did it. A third arm needs half again as many PRs.
+To tell the variant's content from its length, add a placebo arm: a file of about the same length with true but irrelevant text, for example `"placebo": ".claude/harnessprint/placebo.md"`. If placebo moves the metric as much as the variant does, the length did it. A third arm needs half again as many PRs.
 
 The report then compares each arm with `control` and marks the primary row. End the experiment by deleting `experiment.json`, and keep the variant by moving its text into CLAUDE.md.
 
@@ -276,16 +276,16 @@ An interval that spans zero means the data does not separate the two. The report
 ## Privacy
 
 - **Personal files** contribute one local hash. Their names and contents never leave the machine, and they are not in the harness ID.
-- **No per-person data.** GitHub queries leave out author fields. `hindsight collect` drops `user.email`, account IDs, `organization.id` and every other attribute before writing, keeping only per-session sums.
+- **No per-person data.** GitHub queries leave out author fields. `harnessprint collect` drops `user.email`, account IDs, `organization.id` and every other attribute before writing, keeping only per-session sums.
 - **No uploads, no model calls.** Network traffic is `gh` reading GitHub, and Claude Code sending metrics to `127.0.0.1`.
-- **State** stays in `$XDG_STATE_HOME/hindsight` (default `~/.local/state/hindsight`).
+- **State** stays in `$XDG_STATE_HOME/harnessprint` (default `~/.local/state/harnessprint`).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Limitations
 
 - **Session telemetry is per machine.** The session tables cover sessions stamped and collected on the machine running the report.
-- **Plugin installs are copies.** On Claude Code 2.1.224 `claude plugin install` copies this directory into `~/.claude/plugins/cache`, so changes need `claude plugin install hindsight@hindsight --scope local` again after a version bump.
+- **Plugin installs are copies.** On Claude Code 2.1.224 `claude plugin install` copies this directory into `~/.claude/plugins/cache`, so changes need `claude plugin install harnessprint@harnessprint --scope local` again after a version bump.
 - **Model** is recorded only when SessionStart provides it; headless (`-p`) sessions omit it, and mid-session switches need Claude Code 2.1.251.
 - **Stamping cost**: about 3.5 s at session start and 2.5 s per Claude commit, mostly `claude plugin list`.
 - **Experiments need `origin/HEAD`.** With an `origin` remote and no `origin/HEAD`, session start fails and names the fix: `git remote set-head origin --auto`.

@@ -1,9 +1,9 @@
-# Hindsight
+# Harnessprint
 
 Stamps each Claude Code session with a harness ID, carries it onto commits as trailers, and reports PR outcomes per harness version. This repo is also the Claude Code plugin that installs the hooks.
 
 - [docs/PROPOSAL.md](docs/PROPOSAL.md): why it exists and the phase gates. Build Phase 0 only.
-- [docs/PLAN.md](docs/PLAN.md): every external fact the code relies on, with its source, plus decisions D1 to D8 and the alternatives they beat. Read it before touching hooks, hashing, trailers or GitHub queries.
+- [docs/PLAN.md](docs/PLAN.md): every external fact the code relies on, with its source, plus decisions D1 to D10 and the alternatives they beat. Read it before touching hooks, hashing, trailers or GitHub queries.
 
 ## Gate
 
@@ -21,15 +21,15 @@ Each of these is read back from commits that already exist, so a change makes ol
 
 - The Hash1 algorithm, the component names in `collect_manifest`, and `SHARED_PREFIXES`, which decides what the ID covers. Any change alters every harness ID.
 - The trailer keys `Harness-Id`, `Harness-Arm`, `Harness-Model`, `Harness-Claude-Code` and the `mixed <start> <now>` form.
-- `.claude/hindsight/experiment.json` and the arm assignment order in `choose_arm` (session, branch, salted hash); changing either reassigns running experiments.
-- `HINDSIGHT_SESSION`, which the installed git hooks test for.
+- `.claude/harnessprint/experiment.json` and the arm assignment order in `choose_arm` (session, branch, salted hash); changing either reassigns running experiments.
+- `HARNESSPRINT_SESSION`, which the installed git hooks test for.
 
 ## Guardrails
 
 - Personal files (`~/.claude/**`, `CLAUDE.local.md`, `settings.local.json`) contribute one combined hash. Their names and contents stay on the machine.
 - The report works per harness version. Queries leave out author fields, so no output can rank a person.
-- Data leaves the machine only through `gh`, as GitHub queries. Hindsight makes no model API calls.
-- `hindsight collect` binds to 127.0.0.1 and stores per-session sums only; `user.*`, `organization.id` and every other attribute are dropped before anything is written.
+- Data leaves the machine only through `gh`, as GitHub queries. Harnessprint makes no model API calls.
+- `harnessprint collect` binds to 127.0.0.1 and stores per-session sums only; `user.*`, `organization.id` and every other attribute are dropped before anything is written.
 
 ## Tests
 
