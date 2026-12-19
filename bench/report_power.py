@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from hindsight import report
+from harnessprint import report
 
 OUTPUT = Path(__file__).parent.parent / "docs" / "BENCHMARK.md"
 GROUP_SIZES = [20, 50, 100, 200, 400]

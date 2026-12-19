@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from hindsight import report
-from hindsight.harness import PRIMARY_METRICS, Experiment
+from harnessprint import report
+from harnessprint.harness import PRIMARY_METRICS, Experiment
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = datetime(2026, 12, 15, tzinfo=UTC)

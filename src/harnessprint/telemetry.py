@@ -10,10 +10,10 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from hindsight.harness import Experiment
-from hindsight.report import EXPLORATORY_NOTE, Table, mark_primary
-from hindsight.stamp import Session
-from hindsight.stats import MIN_GROUP, interval, median_iqr, welch_difference
+from harnessprint.harness import Experiment
+from harnessprint.report import EXPLORATORY_NOTE, Table, mark_primary
+from harnessprint.stamp import Session
+from harnessprint.stats import MIN_GROUP, interval, median_iqr, welch_difference
 
 DELTA = 1
 METRICS_PATH = "/v1/metrics"
@@ -303,7 +303,7 @@ def session_tables(state: Path, project: Path, since: datetime, experiment: Expe
     return [
         Table(
             "Sessions on this machine",
-            "From `hindsight collect`. A session is one observation, so edit rejection is averaged per session first.",
+            "From `harnessprint collect`. A session is one observation, so edit rejection is averaged per session first.",
             SESSION_COLUMNS,
             rows,
         ),

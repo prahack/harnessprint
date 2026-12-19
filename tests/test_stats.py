@@ -1,6 +1,6 @@
 import math
 
-from hindsight.stats import interval, newcombe, welch_difference, wilson
+from harnessprint.stats import interval, newcombe, welch_difference, wilson
 
 
 def test_wilson_matches_published_value() -> None:

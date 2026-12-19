@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, TypeAdapter
 
-from hindsight.harness import (
+from harnessprint.harness import (
     Arm,
     Experiment,
     HarnessError,
@@ -22,7 +22,7 @@ from hindsight.harness import (
     shared_components,
 )
 
-SESSION_ENV = "HINDSIGHT_SESSION"
+SESSION_ENV = "HARNESSPRINT_SESSION"
 TRAILER_ID = "Harness-Id"
 TRAILER_MODEL = "Harness-Model"
 TRAILER_CLIENT = "Harness-Claude-Code"
@@ -124,7 +124,7 @@ def stamp_session(
 ) -> Session | None:
     """SessionStart: fingerprint the harness, record the session, export its ID to Claude's Bash commands.
 
-    Returns None outside a git repository, which Hindsight does not measure.
+    Returns None outside a git repository, which Harnessprint does not measure.
     """
     project = repo_root(project_dir)
     if project is None:
@@ -196,9 +196,9 @@ def parse_trailer_lines(text: str) -> dict[str, str]:
 
 
 HOOK_SCRIPT = """#!/bin/sh
-# Installed by hindsight: adds Harness-* trailers to commits made inside a Claude Code session.
+# Installed by harnessprint: adds Harness-* trailers to commits made inside a Claude Code session.
 [ -n "${env}" ] || exit 0
-exec "{python}" -m hindsight stamp commit "$1"
+exec "{python}" -m harnessprint stamp commit "$1"
 """
 
 
@@ -207,7 +207,7 @@ def install_git_hook(repo: Path, python: str) -> Path:
     hooks = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks").strip())
     hook = hooks / "prepare-commit-msg"
     if hook.exists():
-        raise HarnessError(f'{hook} already exists; add `hindsight stamp commit "$1"` to it by hand')
+        raise HarnessError(f'{hook} already exists; add `harnessprint stamp commit "$1"` to it by hand')
     hooks.mkdir(parents=True, exist_ok=True)
     hook.write_text(HOOK_SCRIPT.replace("{env}", "$" + SESSION_ENV).replace("{python}", python))
     hook.chmod(0o755)

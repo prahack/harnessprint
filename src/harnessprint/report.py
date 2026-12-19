@@ -12,9 +12,9 @@ from datetime import datetime, timedelta
 
 from pydantic import BaseModel, TypeAdapter
 
-from hindsight.harness import Experiment
-from hindsight.stamp import TRAILER_ARM, TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
-from hindsight.stats import MIN_GROUP, interval, median_iqr, newcombe, rate, welch_difference
+from harnessprint.harness import Experiment
+from harnessprint.stamp import TRAILER_ARM, TRAILER_ID, TRAILER_MODEL, parse_trailer_lines
+from harnessprint.stats import MIN_GROUP, interval, median_iqr, newcombe, rate, welch_difference
 
 ABANDONED_AFTER = timedelta(days=14)
 REVERT_WINDOW = timedelta(days=14)

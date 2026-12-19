@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from hindsight import report, telemetry
-from hindsight.harness import PRIMARY_METRICS, Arm, Experiment
-from hindsight.stamp import Session, save_session
+from harnessprint import report, telemetry
+from harnessprint.harness import PRIMARY_METRICS, Arm, Experiment
+from harnessprint.stamp import Session, save_session
 
 FIXTURES = Path(__file__).parent / "fixtures"
 COMMIT_SESSION = "2b0a049b-1899-4978-aa6f-c7888ca3cd2d"

@@ -1,23 +1,23 @@
 ---
-name: hindsight
-description: Run the Hindsight report on PR outcomes and session telemetry per Claude Code harness version and explain it, set up a harness experiment, or install the commit hook. Use when the user asks whether a CLAUDE.md, skill or settings change helped, wants to A/B test a harness change, or asks for the Hindsight report.
+name: harnessprint
+description: Run the Harnessprint report on PR outcomes and session telemetry per Claude Code harness version and explain it, set up a harness experiment, or install the commit hook. Use when the user asks whether a CLAUDE.md, skill or settings change helped, wants to A/B test a harness change, or asks for the Harnessprint report.
 ---
 
-# Hindsight
+# Harnessprint
 
-Run commands from the measured repository's root. `HS` below is `uv run --project "${CLAUDE_PLUGIN_ROOT}" hindsight`; if the user cloned Hindsight, prefer `uv run --project <clone> hindsight` for `install`, since the hook records that Python path.
+Run commands from the measured repository's root. `HS` below is `uv run --project "${CLAUDE_PLUGIN_ROOT}" harnessprint`; if the user cloned Harnessprint, prefer `uv run --project <clone> harnessprint` for `install`, since the hook records that Python path.
 
 - Commit hook, once per clone: `HS install`.
 - Session telemetry: `HS enable-telemetry`, then the user keeps `HS collect` running in a terminal. New sessions export to it.
-- Report: `HS report --since <YYYY-MM-DD> --out .hindsight`.
+- Report: `HS report --since <YYYY-MM-DD> --out .harnessprint`.
 - One commit's harness: `HS show <commit>`.
 
 ## Setting up an experiment
 
-Write the variant as factual statements ("This repository requires a test for every behaviour change.") in `.claude/hindsight/<arm>.md`, then `.claude/hindsight/experiment.json`:
+Write the variant as factual statements ("This repository requires a test for every behaviour change.") in `.claude/harnessprint/<arm>.md`, then `.claude/harnessprint/experiment.json`:
 
 ```json
-{"name": "<experiment>", "primary": "<metric>", "arms": {"control": null, "<arm>": ".claude/hindsight/<arm>.md"}}
+{"name": "<experiment>", "primary": "<metric>", "arms": {"control": null, "<arm>": ".claude/harnessprint/<arm>.md"}}
 ```
 
 Ask the user which single metric decides the experiment before writing `primary`; the README lists the allowed names. To separate content from length, offer a `placebo` arm of similar length with irrelevant text. One arm must be `control`. Commit both files. A branch keeps the arm of its first stamped commit, so tell the user to check out the PR's branch before starting Claude on existing work. Change nothing else in the harness while it runs; aim for 20 PRs or 20 sessions with telemetry per arm.

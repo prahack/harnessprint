@@ -1,7 +1,7 @@
 .venv/
 __pycache__/
 .pytest_cache/
-.hindsight/
+.harnessprint/
 .ruff_cache/
 githooks/prepare-commit-msg
 CLAUDE.local.md

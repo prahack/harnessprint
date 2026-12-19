@@ -98,7 +98,7 @@ wheels = [
 ]
 
 [[package]]
-name = "hindsight"
+name = "harnessprint"
 version = "0.2.0"
 source = { editable = "." }
 dependencies = [

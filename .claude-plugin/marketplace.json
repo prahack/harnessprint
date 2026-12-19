@@ -1,12 +1,12 @@
 {
-  "name": "hindsight",
-  "description": "Hindsight: harness fingerprints on commits and PR outcomes per harness version",
+  "name": "harnessprint",
+  "description": "Harnessprint: harness fingerprints on commits and PR outcomes per harness version",
   "owner": {
     "name": "Prabhanu Gunaweera"
   },
   "plugins": [
     {
-      "name": "hindsight",
+      "name": "harnessprint",
       "source": "./",
       "description": "Stamps each Claude Code session with a harness ID and reports PR outcomes per harness version"
     }

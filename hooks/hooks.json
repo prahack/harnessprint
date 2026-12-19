@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" hindsight stamp session"
+            "command": "uv run --quiet --project \"${CLAUDE_PLUGIN_ROOT}\" harnessprint stamp session"
           }
         ]
       }

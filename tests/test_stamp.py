@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from hindsight.harness import hash1, tree_files
+from harnessprint.harness import hash1, tree_files
 
 
 def run(args: list[str], cwd: Path, env: dict[str, str], stdin: str = "") -> str:
@@ -69,24 +69,24 @@ def test_hash1_matches_sha256sum_pipeline(repo: Path) -> None:
 
 
 def test_claude_session_commit_gets_trailers_and_human_commit_does_not(repo: Path, env: dict[str, str]) -> None:
-    hindsight = [sys.executable, "-m", "hindsight"]
+    harnessprint = [sys.executable, "-m", "harnessprint"]
     env_file = repo.parent / "claude-env"
     hook_env = env | {"CLAUDE_PROJECT_DIR": str(repo), "CLAUDE_ENV_FILE": str(env_file)}
     session_input = json.dumps({"session_id": "s1", "source": "startup", "model": "claude-opus-5-5", "cwd": str(repo)})
-    run([*hindsight, "stamp", "session"], repo, hook_env, session_input)
-    run([*hindsight, "install"], repo, env)
-    assert env_file.read_text() == "export HINDSIGHT_SESSION=s1\n"
+    run([*harnessprint, "stamp", "session"], repo, hook_env, session_input)
+    run([*harnessprint, "install"], repo, env)
+    assert env_file.read_text() == "export HARNESSPRINT_SESSION=s1\n"
 
     (repo / "a.txt").write_text("a\n")
     run(["git", "add", "a.txt"], repo, env)
     run(["git", "commit", "-qm", "human change"], repo, env)
     assert "Harness-Id" not in run(["git", "log", "-1", "--format=%B"], repo, env)
 
-    claude_env = env | {"HINDSIGHT_SESSION": "s1"}
+    claude_env = env | {"HARNESSPRINT_SESSION": "s1"}
     (repo / "b.txt").write_text("b\n")
     run(["git", "add", "b.txt"], repo, env)
     run(["git", "commit", "-qm", "claude change"], repo, claude_env)
-    shown = run([*hindsight, "show", "HEAD"], repo, env)
+    shown = run([*harnessprint, "show", "HEAD"], repo, env)
     assert "Harness-Model: claude-opus-5-5" in shown
     assert "Harness-Claude-Code: 2.1.224" in shown
     assert "project:instructions:CLAUDE.md" in shown and "project:skill:deploy" in shown and "personal" in shown
@@ -102,11 +102,11 @@ def test_claude_session_commit_gets_trailers_and_human_commit_does_not(repo: Pat
 def start_session(repo: Path, env: dict[str, str], session_id: str) -> str:
     hook_env = env | {"CLAUDE_PROJECT_DIR": str(repo), "CLAUDE_ENV_FILE": str(repo.parent / f"env-{session_id}")}
     payload = json.dumps({"session_id": session_id, "source": "startup", "cwd": str(repo)})
-    return run([sys.executable, "-m", "hindsight", "stamp", "session"], repo, hook_env, payload)
+    return run([sys.executable, "-m", "harnessprint", "stamp", "session"], repo, hook_env, payload)
 
 
 def session_state(env: dict[str, str], session_id: str) -> dict[str, object]:
-    path = Path(env["XDG_STATE_HOME"]) / "hindsight" / "sessions" / f"{session_id}.json"
+    path = Path(env["XDG_STATE_HOME"]) / "harnessprint" / "sessions" / f"{session_id}.json"
     loaded: dict[str, object] = json.loads(path.read_text())
     return loaded
 
@@ -119,12 +119,12 @@ def test_personal_edit_keeps_the_shared_harness_id(repo: Path, env: dict[str, st
 
 
 def declare_experiment(repo: Path, name: str) -> None:
-    arms = repo / ".claude" / "hindsight"
+    arms = repo / ".claude" / "harnessprint"
     arms.mkdir(parents=True, exist_ok=True)
     (arms / "strict.md").write_text("This repository requires a test with every change.\n")
     (arms / "experiment.json").write_text(
         json.dumps(
-            {"name": name, "primary": "Merged", "arms": {"control": None, "strict": ".claude/hindsight/strict.md"}}
+            {"name": name, "primary": "Merged", "arms": {"control": None, "strict": ".claude/harnessprint/strict.md"}}
         )
     )
 
@@ -195,8 +195,8 @@ def test_experiment_injects_the_treatment_arm_and_stamps_it(repo: Path, env: dic
     assert start_session(repo, env, strict) == outputs[strict]
     assert session_state(env, strict)["harness_id"] != session_state(env, control)["harness_id"]
 
-    run([sys.executable, "-m", "hindsight", "install"], repo, env)
+    run([sys.executable, "-m", "harnessprint", "install"], repo, env)
     (repo / "c.txt").write_text("c\n")
     run(["git", "add", "c.txt"], repo, env)
-    run(["git", "commit", "-qm", "arm change"], repo, env | {"HINDSIGHT_SESSION": strict})
+    run(["git", "commit", "-qm", "arm change"], repo, env | {"HARNESSPRINT_SESSION": strict})
     assert "Harness-Arm: tests-rule/strict" in run(["git", "log", "-1", "--format=%B"], repo, env)

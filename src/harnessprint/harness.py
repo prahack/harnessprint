@@ -133,7 +133,7 @@ def personal_files(project: Path, home: Path) -> dict[str, Path]:
     return files
 
 
-EXPERIMENT_FILE = ".claude/hindsight/experiment.json"
+EXPERIMENT_FILE = ".claude/harnessprint/experiment.json"
 SHARED_PREFIXES = ("project:", "experiment:", "plugin:project:")
 
 
@@ -203,4 +203,4 @@ def collect_manifest(project: Path, home: Path, plugins: list[Plugin], arm: Arm 
 def state_dir() -> Path:
     """XDG Base Directory state home: $XDG_STATE_HOME, or ~/.local/state as the spec defines."""
     base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "hindsight"
+    return Path(base) / "harnessprint"

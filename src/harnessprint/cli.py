@@ -10,8 +10,8 @@ from typing import Annotated
 
 import typer
 
-from hindsight import report, stamp, telemetry
-from hindsight.harness import HarnessError, git, load_experiment, shared_components, state_dir
+from harnessprint import report, stamp, telemetry
+from harnessprint.harness import HarnessError, git, load_experiment, shared_components, state_dir
 
 app = typer.Typer(no_args_is_help=True)
 stamp_app = typer.Typer(no_args_is_help=True, help="Hook entry points.")
@@ -77,7 +77,7 @@ def show(commit: str) -> None:
 @app.command("report")
 def report_command(
     since: Annotated[str, typer.Option(help="Earliest PR creation and session start date, YYYY-MM-DD.")],
-    out: Annotated[Path, typer.Option(help="Directory for hindsight-report.md and .html.")],
+    out: Annotated[Path, typer.Option(help="Directory for harnessprint-report.md and .html.")],
 ) -> None:
     """Report PR outcomes from GitHub and this machine's session telemetry, per harness version."""
     start = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=UTC)
@@ -87,11 +87,11 @@ def report_command(
     experiment = load_experiment(project)
     tables = report.pr_tables(grouping, report.fetch_base_history(repo, since), datetime.now(UTC), experiment)
     tables += telemetry.session_tables(state_dir(), project, start, experiment)
-    title = f"Hindsight report: {repo} since {since}"
+    title = f"Harnessprint report: {repo} since {since}"
     out.mkdir(parents=True, exist_ok=True)
     markdown = report.render_markdown(title, tables)
-    (out / "hindsight-report.md").write_text(markdown)
-    (out / "hindsight-report.html").write_text(report.render_html(title, tables))
+    (out / "harnessprint-report.md").write_text(markdown)
+    (out / "harnessprint-report.html").write_text(report.render_html(title, tables))
     typer.echo(markdown)
 
 
@@ -103,10 +103,10 @@ def collect(port: Annotated[int, typer.Option(help="Port for the OTLP/HTTP recei
 
 @app.command("enable-telemetry")
 def enable_telemetry() -> None:
-    """Point this repo's Claude Code sessions at `hindsight collect`, via .claude/settings.local.json."""
+    """Point this repo's Claude Code sessions at `harnessprint collect`, via .claude/settings.local.json."""
     repo = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
     path = telemetry.enable_telemetry(repo)
-    typer.echo(f"Wrote telemetry env to {path}; start `hindsight collect`, then a new Claude Code session.")
+    typer.echo(f"Wrote telemetry env to {path}; start `harnessprint collect`, then a new Claude Code session.")
     if not git_ignored(repo, path):
         typer.echo(f"Warning: {path} is not gitignored; it is personal and should stay out of commits.")
 
