@@ -1,6 +1,6 @@
 [project]
 name = "harnessprint"
-version = "0.2.0"
+version = "0.2.1"
 description = "Stamps Claude Code sessions and commits with a harness ID and reports PR outcomes per harness version"
 authors = [
     { name = "Prabhanu Gunaweera" }

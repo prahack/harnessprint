@@ -8,7 +8,7 @@ authors:
     given-names: "Prabhanu"
 repository-code: "https://github.com/prahack/harnessprint"
 license: Apache-2.0
-version: "0.2.0"
+version: "0.2.1"
 keywords:
   - claude-code
   - developer-productivity

@@ -1,6 +1,6 @@
 {
   "name": "harnessprint",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Stamps each Claude Code session with a harness ID and reports PR outcomes per harness version",
   "license": "Apache-2.0",
   "author": {
