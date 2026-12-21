@@ -209,6 +209,6 @@ def install_git_hook(repo: Path, python: str) -> Path:
     if hook.exists():
         raise HarnessError(f'{hook} already exists; add `harnessprint stamp commit "$1"` to it by hand')
     hooks.mkdir(parents=True, exist_ok=True)
-    hook.write_text(HOOK_SCRIPT.replace("{env}", "$" + SESSION_ENV).replace("{python}", python))
+    hook.write_text(HOOK_SCRIPT.replace("{env}", SESSION_ENV).replace("{python}", python))
     hook.chmod(0o755)
     return hook

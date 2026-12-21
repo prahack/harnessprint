@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harnessprint.harness import hash1, tree_files
+from harnessprint.stamp import install_git_hook
 
 
 def run(args: list[str], cwd: Path, env: dict[str, str], stdin: str = "") -> str:
@@ -97,6 +98,11 @@ def test_claude_session_commit_gets_trailers_and_human_commit_does_not(repo: Pat
     run(["git", "commit", "-qam", "edit harness mid-session"], repo, claude_env)
     message = run(["git", "log", "-1", "--format=%B"], repo, env)
     assert f"Harness-Id: mixed {first_id} h_" in message
+
+
+def test_human_commit_succeeds_after_the_recorded_python_is_gone(repo: Path, env: dict[str, str]) -> None:
+    install_git_hook(repo, "/nonexistent/python")
+    run(["git", "commit", "-q", "--allow-empty", "-m", "human change"], repo, env)
 
 
 def start_session(repo: Path, env: dict[str, str], session_id: str) -> str:
