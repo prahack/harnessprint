@@ -10,7 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from harnessprint.harness import Experiment
-from harnessprint.report import EXPLORATORY_NOTE, Table, mark_primary, previous_in_arm
+from harnessprint.report import EXPLORATORY_NOTE, Table, mark_primary, previous_versions
 from harnessprint.stamp import Session
 from harnessprint.stats import MIN_GROUP, interval, median_iqr, welch_difference
 
@@ -295,7 +295,7 @@ def session_tables(state: Path, project: Path, since: datetime, experiment: Expe
     with_data = {hid: [t for t in ts if t is not None] for hid, ts in groups.items()}
     hids = list(with_data)
     comparisons = []
-    for hid, before in zip(hids, previous_in_arm(list(version_arms.values())), strict=True):
+    for hid, before in zip(hids, previous_versions(list(version_arms.values())), strict=True):
         if before is not None:
             comparisons += session_comparison(f"{hids[before]} → {hid}", with_data[hids[before]], with_data[hid])
     for arm_key, arm_sessions in sorted(arms.items()):

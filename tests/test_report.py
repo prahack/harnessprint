@@ -45,7 +45,9 @@ def test_report_groups_by_harness_and_flags_small_samples() -> None:
 
     versions, comparisons = report.pr_tables(grouping, recorded_history(), NOW, None)
     assert all("not enough data" in r[-1] for r in versions.rows)
-    assert comparisons.rows == [["h_aaaaaaaaaaaa → h_bbbbbbbbbbbb", "all", "not enough data (n<20 per group)", "6 / 7"]]
+    assert comparisons.rows == [
+        ["h_aaaaaaaaaaaa → h_bbbbbbbbbbbb (claude-opus-5-5)", "all", "not enough data (n<20 per group)", "6 / 7"]
+    ]
     markdown = report.render_markdown("t", [versions, comparisons])
     assert "| h_bbbbbbbbbbbb | claude-opus-5-5 | 7 | 7/7 (" in markdown
 
@@ -83,8 +85,23 @@ def test_versions_compare_only_within_their_own_arm() -> None:
         pr.commits.nodes[0].commit.message += f"\n\nHarness-Id: {harness_id}\nHarness-Arm: rule/{arm}"
         prs.append(pr)
     versions, comparisons = report.pr_tables(report.group_prs(prs), [], NOW, None)
-    assert [r[0] for r in comparisons.rows] == ["h_c1 → h_c2", "h_s1 → h_s2", "rule: control → strict"]
+    assert [r[0] for r in comparisons.rows] == [
+        "h_c1 → h_c2 (unknown)",
+        "h_s1 → h_s2 (unknown)",
+        "rule: control → strict",
+    ]
     assert [r[0] for r in versions.rows if "half the previous" in r[-1]] == ["h_c2"]
+
+
+def test_versions_on_alternating_models_compare_within_each_model() -> None:
+    first, *_ = report.parse_prs((FIXTURES / "gh_prs.json").read_text())
+    prs = []
+    for i, (harness_id, model) in enumerate([("h_1", "opus"), ("h_1", "haiku"), ("h_2", "opus"), ("h_2", "haiku")]):
+        pr = first.model_copy(deep=True, update={"number": i, "createdAt": first.createdAt + timedelta(hours=i)})
+        pr.commits.nodes[0].commit.message += f"\n\nHarness-Id: {harness_id}\nHarness-Model: {model}"
+        prs.append(pr)
+    rows = report.comparison_rows(report.group_prs(prs), [], None)
+    assert [r[0] for r in rows] == ["h_1 → h_2 (opus)", "h_1 → h_2 (haiku)"]
 
 
 def test_revert_within_window_is_counted() -> None:

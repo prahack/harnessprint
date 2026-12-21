@@ -5,7 +5,7 @@ import math
 import re
 import statistics
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -414,14 +414,14 @@ EXPLORATORY_NOTE = (
 )
 
 
-def previous_in_arm(arms: list[str | None]) -> list[int | None]:
-    """For each version's arm, the index of the version before it in that arm; None is outside any experiment."""
-    # Arms run side by side, so the version just before by date is often the other arm, not a predecessor.
-    last: dict[str | None, int] = {}
+def previous_versions(keys: Sequence[Hashable]) -> list[int | None]:
+    """For each version, the index of the one before it with the same key, such as its experiment arm."""
+    # Arms and models run side by side, so the version just before by date is often not a predecessor.
+    last: dict[Hashable, int] = {}
     previous = []
-    for i, arm in enumerate(arms):
-        previous.append(last.get(arm))
-        last[arm] = i
+    for i, key in enumerate(keys):
+        previous.append(last.get(key))
+        last[key] = i
     return previous
 
 
@@ -429,10 +429,10 @@ def comparison_rows(grouping: Grouping, base: list[BaseCommit], experiment: Expe
     """Each version against the one before it in its arm, on the same model, then each arm against its control."""
     rows: list[list[str]] = []
     versions = grouping.versions
-    for b, before in zip(versions, previous_in_arm([g.arm for g in versions]), strict=True):
-        a = None if before is None else versions[before]
-        if a and a.model == b.model:
-            rows += compare_prs(f"{a.harness_id} → {b.harness_id}", a.prs, b.prs, base)
+    for b, before in zip(versions, previous_versions([(g.arm, g.model) for g in versions]), strict=True):
+        if before is not None:
+            a = versions[before]
+            rows += compare_prs(f"{a.harness_id} → {b.harness_id} ({b.model})", a.prs, b.prs, base)
     for arm, prs in sorted(grouping.arms.items()):
         arm_experiment, _, name = arm.partition("/")
         control = grouping.arms.get(f"{arm_experiment}/control")
@@ -443,7 +443,7 @@ def comparison_rows(grouping: Grouping, base: list[BaseCommit], experiment: Expe
 
 def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime, experiment: Experiment | None) -> list[Table]:
     versions = grouping.versions
-    previous = previous_in_arm([g.arm for g in versions])
+    previous = previous_versions([(g.arm, g.model) for g in versions])
     rows = [
         group_row(g, None if before is None else versions[before], base, now)
         for g, before in zip(versions, previous, strict=True)
@@ -463,7 +463,8 @@ def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime, experim
             "Each version against the one before it in the same experiment arm, on the same model, and each arm "
             "against its control. Rates use Newcombe's interval in percentage points; counts use a Welch interval on "
             "the mean. Lines changed and hours to merge are skewed, so they show B / A as a ratio of geometric "
-            "means (×0.50 is half). Nothing is adjusted for PR size, because a harness can change PR size; Lines changed shows whether it did. "
+            "means (×0.50 is half). Nothing is adjusted for PR size, because a harness can change PR size; Lines "
+            "changed shows whether it did. "
             "An interval that spans zero, or ×1.00 for a ratio, means the data does not separate the two. "
             + EXPLORATORY_NOTE,
             COMPARISON_COLUMNS,
