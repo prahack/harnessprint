@@ -1,6 +1,5 @@
 """Local OTLP/HTTP JSON receiver for Claude Code metrics, kept as per-session sums with no identity attributes."""
 
-import itertools
 import json
 import math
 import sys
@@ -11,7 +10,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from harnessprint.harness import Experiment
-from harnessprint.report import EXPLORATORY_NOTE, Table, mark_primary
+from harnessprint.report import EXPLORATORY_NOTE, Table, mark_primary, previous_in_arm
 from harnessprint.stamp import Session
 from harnessprint.stats import MIN_GROUP, interval, median_iqr, welch_difference
 
@@ -265,14 +264,17 @@ def session_comparison(label: str, a: list[SessionTelemetry], b: list[SessionTel
 
 
 def session_tables(state: Path, project: Path, since: datetime, experiment: Experiment | None) -> list[Table]:
-    """Per-harness session telemetry on this machine, plus adjacent-version and arm comparisons."""
+    """Per-harness session telemetry on this machine, plus version comparisons within an arm and arm comparisons."""
     groups: dict[str, list[SessionTelemetry | None]] = {}
     arms: dict[str, list[SessionTelemetry]] = {}
+    version_arms: dict[str, str | None] = {}
     for session_id, session in local_sessions(state, project, since):
         telemetry = load_telemetry(state, session_id)
+        arm = f"{session.arm.experiment}/{session.arm.name}" if session.arm else None
         groups.setdefault(session.harness_id, []).append(telemetry)
-        if session.arm and telemetry:
-            arms.setdefault(f"{session.arm.experiment}/{session.arm.name}", []).append(telemetry)
+        version_arms.setdefault(session.harness_id, arm)
+        if arm and telemetry:
+            arms.setdefault(arm, []).append(telemetry)
     rows = []
     for hid, entries in groups.items():
         known = [t for t in entries if t is not None]
@@ -293,10 +295,11 @@ def session_tables(state: Path, project: Path, since: datetime, experiment: Expe
     with_data = {hid: [t for t in ts if t is not None] for hid, ts in groups.items()}
     hids = list(with_data)
     comparisons = []
-    for a, b in itertools.pairwise(hids):
-        comparisons += session_comparison(f"{a} → {b}", with_data[a], with_data[b])
-    for arm, arm_sessions in sorted(arms.items()):
-        arm_experiment, _, name = arm.partition("/")
+    for hid, before in zip(hids, previous_in_arm(list(version_arms.values())), strict=True):
+        if before is not None:
+            comparisons += session_comparison(f"{hids[before]} → {hid}", with_data[hids[before]], with_data[hid])
+    for arm_key, arm_sessions in sorted(arms.items()):
+        arm_experiment, _, name = arm_key.partition("/")
         control = arms.get(f"{arm_experiment}/control")
         if name != "control" and control is not None:
             comparisons += session_comparison(f"{arm_experiment}: control → {name}", control, arm_sessions)

@@ -26,7 +26,7 @@ Ask the user which single metric decides the experiment before writing `primary`
 
 Four tables: PRs by harness version, PR comparisons, sessions on this machine, session comparisons.
 
-- A version row is one harness on one model, in order of first PR. Compare it only with the row above.
+- A version row is one harness on one model, in order of first PR. Compare it only with the version the comparisons table pairs it with: during an experiment, the row above may be the other arm.
 - A comparison gives B − A with a 95% interval. An interval spanning zero means the data does not separate them; say so plainly.
 - "not enough data" means fewer than 20 per group. Draw no conclusion from those numbers.
 - Experiment rows ("<experiment>: control → <arm>") ran in the same weeks, so they are stronger evidence than version-to-version rows.

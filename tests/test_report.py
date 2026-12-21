@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -71,6 +71,20 @@ def test_identical_arms_compare_to_zero_with_interval_spanning_it() -> None:
     } == set(PRIMARY_METRICS)
     assert all(r[0] == "rule: control → strict" and r[3] == "30 / 30" for r in rows)
     assert rows[0][2].startswith("+0.0 pp (") and rows[1][2].startswith("×1.00 (") and rows[2][2].startswith("+0.00 (")
+
+
+def test_versions_compare_only_within_their_own_arm() -> None:
+    first, *_ = report.parse_prs((FIXTURES / "gh_prs.json").read_text())
+    stamps = [("h_c1", "control"), ("h_s1", "strict"), ("h_c2", "control"), ("h_s2", "strict")]
+    prs = []
+    for i, (harness_id, arm) in enumerate(stamps):
+        small = {"number": i, "createdAt": first.createdAt + timedelta(hours=i), "additions": 100 if i == 0 else 10}
+        pr = first.model_copy(deep=True, update=small | {"deletions": 0})
+        pr.commits.nodes[0].commit.message += f"\n\nHarness-Id: {harness_id}\nHarness-Arm: rule/{arm}"
+        prs.append(pr)
+    versions, comparisons = report.pr_tables(report.group_prs(prs), [], NOW, None)
+    assert [r[0] for r in comparisons.rows] == ["h_c1 → h_c2", "h_s1 → h_s2", "rule: control → strict"]
+    assert [r[0] for r in versions.rows if "half the previous" in r[-1]] == ["h_c2"]
 
 
 def test_revert_within_window_is_counted() -> None:

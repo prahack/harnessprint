@@ -102,6 +102,21 @@ def test_session_tables_group_this_machines_sessions_by_harness(tmp_path: Path) 
     ]
 
 
+def test_session_versions_compare_only_within_their_own_arm(tmp_path: Path) -> None:
+    for i, (harness_id, arm) in enumerate([("h_c1", "control"), ("h_s1", "strict"), ("h_c2", "control")]):
+        session = Session(
+            harness_id=harness_id,
+            project=str(tmp_path),
+            arm=Arm(experiment="rule", name=arm, path=None),
+            model=None,
+            claude_code_version="2.1.224",
+            started_at=datetime(2026, 12, 10, i, tzinfo=UTC).isoformat(),
+        )
+        save_session(tmp_path, f"s{i}", session)
+    _, comparisons = telemetry.session_tables(tmp_path, tmp_path, datetime(2026, 12, 1, tzinfo=UTC), None)
+    assert [r[0] for r in comparisons.rows] == ["h_c1 → h_c2"]
+
+
 def test_enable_telemetry_refuses_to_overwrite_a_different_value(tmp_path: Path) -> None:
     path = telemetry.enable_telemetry(tmp_path)
     assert json.loads(path.read_text())["env"]["OTEL_EXPORTER_OTLP_METRICS_PROTOCOL"] == "http/json"

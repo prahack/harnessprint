@@ -1,7 +1,6 @@
 """PR outcomes from GitHub, grouped by the harness version stamped on each PR's commits."""
 
 import html
-import itertools
 import math
 import re
 import statistics
@@ -203,6 +202,7 @@ class Stamp:
 class Group:
     harness_id: str
     model: str
+    arm: str | None
     prs: list[PullRequest]
 
 
@@ -239,7 +239,7 @@ def commit_stamps(pr: PullRequest) -> set[Stamp]:
 
 def group_prs(prs: list[PullRequest]) -> Grouping:
     """Groups by (harness, model) in order of first PR, and separately by experiment arm."""
-    versions: dict[tuple[str, str], list[PullRequest]] = {}
+    versions: dict[tuple[str, str], Group] = {}
     arms: dict[str, list[PullRequest]] = {}
     excluded: list[Exclusion] = []
     unstamped = 0
@@ -256,11 +256,11 @@ def group_prs(prs: list[PullRequest]) -> Grouping:
         if len(found) > 1 or stamp.harness_id.startswith("mixed"):
             excluded.append(Exclusion(pr.number, "mixed harness"))
             continue
-        versions.setdefault((stamp.harness_id, stamp.model), []).append(pr)
+        key = (stamp.harness_id, stamp.model)
+        versions.setdefault(key, Group(*key, stamp.arm, [])).prs.append(pr)
         if stamp.arm:
             arms.setdefault(stamp.arm, []).append(pr)
-    groups = [Group(h, m, ps) for (h, m), ps in versions.items()]
-    return Grouping(groups, arms, excluded, unstamped)
+    return Grouping(list(versions.values()), arms, excluded, unstamped)
 
 
 def reverted(pr: PullRequest, base: list[BaseCommit]) -> bool:
@@ -414,11 +414,24 @@ EXPLORATORY_NOTE = (
 )
 
 
+def previous_in_arm(arms: list[str | None]) -> list[int | None]:
+    """For each version's arm, the index of the version before it in that arm; None is outside any experiment."""
+    # Arms run side by side, so the version just before by date is often the other arm, not a predecessor.
+    last: dict[str | None, int] = {}
+    previous = []
+    for i, arm in enumerate(arms):
+        previous.append(last.get(arm))
+        last[arm] = i
+    return previous
+
+
 def comparison_rows(grouping: Grouping, base: list[BaseCommit], experiment: Experiment | None) -> list[list[str]]:
-    """Each version against the one before it on the same model, then each arm against its control."""
+    """Each version against the one before it in its arm, on the same model, then each arm against its control."""
     rows: list[list[str]] = []
-    for a, b in itertools.pairwise(grouping.versions):
-        if a.model == b.model:
+    versions = grouping.versions
+    for b, before in zip(versions, previous_in_arm([g.arm for g in versions]), strict=True):
+        a = None if before is None else versions[before]
+        if a and a.model == b.model:
             rows += compare_prs(f"{a.harness_id} → {b.harness_id}", a.prs, b.prs, base)
     for arm, prs in sorted(grouping.arms.items()):
         arm_experiment, _, name = arm.partition("/")
@@ -430,7 +443,11 @@ def comparison_rows(grouping: Grouping, base: list[BaseCommit], experiment: Expe
 
 def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime, experiment: Experiment | None) -> list[Table]:
     versions = grouping.versions
-    rows = [group_row(g, versions[i - 1] if i else None, base, now) for i, g in enumerate(versions)]
+    previous = previous_in_arm([g.arm for g in versions])
+    rows = [
+        group_row(g, None if before is None else versions[before], base, now)
+        for g, before in zip(versions, previous, strict=True)
+    ]
     footer = [f"Unstamped PRs (not Claude-assisted or not stamped): {grouping.unstamped}"]
     footer += [f"Excluded #{e.number}: {e.reason}" for e in grouping.excluded]
     return [
@@ -443,10 +460,10 @@ def pr_tables(grouping: Grouping, base: list[BaseCommit], now: datetime, experim
         ),
         Table(
             "PR comparisons",
-            "Adjacent versions on the same model, and each experiment arm against its control. Rates use "
-            "Newcombe's interval in percentage points; counts use a Welch interval on the mean. Lines changed and "
-            "hours to merge are skewed, so they show B / A as a ratio of geometric means (×0.50 is half). Nothing is "
-            "adjusted for PR size, because a harness can change PR size; Lines changed shows whether it did. "
+            "Each version against the one before it in the same experiment arm, on the same model, and each arm "
+            "against its control. Rates use Newcombe's interval in percentage points; counts use a Welch interval on "
+            "the mean. Lines changed and hours to merge are skewed, so they show B / A as a ratio of geometric "
+            "means (×0.50 is half). Nothing is adjusted for PR size, because a harness can change PR size; Lines changed shows whether it did. "
             "An interval that spans zero, or ×1.00 for a ratio, means the data does not separate the two. "
             + EXPLORATORY_NOTE,
             COMPARISON_COLUMNS,

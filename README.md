@@ -261,6 +261,7 @@ The report has four tables: PRs by harness version, PR comparisons, sessions on 
 
 **Comparisons** give the difference B − A with a 95% interval:
 
+- **Pairs**: each harness version against the one before it, and each arm against `control`. During an experiment a version is compared only with earlier versions in its own arm.
 - **Rates** use [Newcombe's hybrid score interval](https://doi.org/10.1002/(SICI)1097-0258(19980430)17:8%3C873::AID-SIM779%3E3.0.CO;2-I), in percentage points.
 - **PR counts** compare means with a Welch interval.
 - **The primary row** decides an experiment. With no real effect, about a quarter of experiments show at least one other row separating by chance, so treat those rows as leads.
